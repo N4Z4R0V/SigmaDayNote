@@ -11,8 +11,14 @@ export const mediaFragments = () => [
   { id: 'fr_drawing', kind: 'drawing', nameKey: 'tpl.drawing', icon: 'brush', fields: [] }
 ];
 
+export const forecastFragments = () => [
+  { id: 'fr_stock', kind: 'stock', nameKey: 'tpl.supply', icon: 'inventory_2', fields: [] },
+  { id: 'fr_cycle', kind: 'cycle', nameKey: 'tpl.cycle', icon: 'repeat', fields: [] }
+];
+
 export function defaultFragments() {
   return [
+    ...forecastFragments(),
     ...mediaFragments(),
     {
       id: 'fr_contact', kind: 'section', nameKey: 'tpl.contact', icon: 'group',

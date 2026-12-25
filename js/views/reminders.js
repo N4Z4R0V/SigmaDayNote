@@ -6,7 +6,10 @@ import { t } from '../core/i18n.js';
 import { commit } from '../core/store.js';
 import { todayISO, diffDays, formatDate, formatDateTime } from '../core/dates.js';
 import { formatMoney } from '../fields/index.js';
-import { allReminders, monthSummary, toggleDone } from '../model.js';
+import { allReminders, monthSummary, toggleDone, alerts, getRecord, getFragment, recordTitle } from '../model.js';
+import { label } from '../core/i18n.js';
+import { useStock, completeCycle } from '../core/forecast.js';
+import { statusText } from '../chunks/forecast.js';
 import { openReminder } from '../ui/editor.js';
 import { toast } from '../ui/toast.js';
 import { rerender } from '../ui/app.js';
@@ -56,6 +59,21 @@ function card(x) {
   </div>`;
 }
 
+// "Wymaga uwagi": kończące się zapasy i zbliżające się cykle.
+function alertCard({ record, schema, fragment, data, status }) {
+  const manualStock = fragment.kind === 'stock' && !data.auto;
+  return html`<div class="card alert ${status.level}" data-action="item.open" data-id="${record.id}">
+    <div class="card-icon" style="background:${schema.color}22;color:${schema.color}">${icon(fragment.icon)}</div>
+    <div class="card-body">
+      <div class="card-title">${recordTitle(record, schema)}</div>
+      <div class="card-meta">${label(fragment)} · ${statusText(fragment.kind, data)}</div>
+    </div>
+    ${fragment.kind === 'cycle' || manualStock ? html`<button type="button" class="icon-pill-btn accent" data-action="alert.act" data-id="${record.id}" data-frag="${fragment.id}">
+      ${t(manualStock ? 'stock.use' : 'cycle.done')}
+    </button>` : ''}
+  </div>`;
+}
+
 export const remindersView = {
   id: 'reminders',
   icon: 'checklist',
@@ -67,6 +85,7 @@ export const remindersView = {
     const urgent = pending.filter((x) => x.rem.dueAt && diffDays(x.rem.dueAt) <= 0).length;
     const money = monthSummary();
     const sortKey = (x) => `${x.rem.done ? 1 : 0}|${x.rem.priority || 'P3'}|${x.rem.dueAt || '9999'}`;
+    const attention = filter === 'all' ? alerts() : [];
     const feed = all.filter(FILTERS.find((f) => f.id === filter).match).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
 
     return html`<div class="content">
@@ -94,6 +113,9 @@ export const remindersView = {
         ${FILTERS.map((f) => html`<button type="button" class="pill ${filter === f.id ? 'active' : ''}" data-action="filter.set" data-id="${f.id}">${f.icon ? icon(f.icon) : ''} ${t(`filter.${f.id}`)}</button>`)}
       </div>
       <button type="button" class="icon-pill-btn accent full" data-action="rem.new">${icon('add')} ${t('rem.newTitle')}</button>
+      ${attention.length ? html`<h2 class="section-title">${icon('error')} ${t('forecast.attention')}</h2>
+        ${attention.map(alertCard)}
+        <h2 class="section-title">${icon('checklist')} ${t('nav.reminders')}</h2>` : ''}
       ${feed.length ? feed.map(card) : html`<div class="empty-box">${t('rem.empty')}</div>`}
     </div>`;
   }
@@ -106,6 +128,21 @@ on('rem.toggle', (el) => {
   if (!item) return;
   if (toggleDone(item.rem) === 'shifted') toast(t('rem.shifted'), { iconName: 'repeat' });
   commit();
+});
+on('alert.act', (el) => {
+  const { id, frag } = el.dataset;
+  const record = getRecord(id);
+  const before = record?.chunkData[frag];
+  if (!before) return;
+  const change = getFragment(frag).kind === 'stock' ? useStock : completeCycle;
+  record.chunkData[frag] = change(before);
+  commit();
+  toast(t('common.done'), {
+    onUndo: () => {
+      const now = getRecord(id);
+      if (now) { now.chunkData[frag] = before; commit(); }
+    }
+  });
 });
 on('backup.now', () => exportBackup());
 on('backup.later', () => { snoozeBackup(); commit(); });

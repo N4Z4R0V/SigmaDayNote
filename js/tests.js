@@ -13,6 +13,7 @@ import { applyFormulas, checklistStats, toggleDone, removeItem, removeSchema, se
 import { defaultFragments } from './data/fragments.js';
 import { usedMedia } from './model.js';
 import { isImageData } from './services/media.js';
+import { emptyData, forecast, stockNow, useStock, refillStock, completeCycle } from './core/forecast.js';
 import { replaceStateForTests, state } from './core/store.js';
 import { hasIcon } from './ui/icons.js';
 import { chunks } from './chunks/index.js';
@@ -77,7 +78,7 @@ test('i18n: Ukrainian plurals', [t('db.count', { count: 21 }), t('db.count', { c
 setLang('en');
 const old = normalize({ version: 1, schemas: [{ id: 's', icon: '⛽', fields: [] }, { id: 'u', icon: '?', fields: [] }], records: [], reminders: [] });
 test('migration: emoji icons become Material names', [old.schemas[0].icon, old.schemas[1].icon], ['local_gas_station', 'inventory_2']);
-test('migration: old data gets starter fragments', [old.version, old.fragments.length, old.schemas[0].fragments], [4, 5, []]);
+test('migration: old data gets starter fragments', [old.version, old.fragments.length, old.schemas[0].fragments], [5, 7, []]);
 test('icons: templates and chunks exist', [...defaultSchemas(), ...chunks.all()].map((x) => x.icon).filter((n) => !hasIcon(n)), []);
 
 // Stan tylko w pamięci — nic nie jest zapisywane.
@@ -104,7 +105,7 @@ test('undo: database returns with entries', snap(), before);
 
 // Fragmenty: sekcja i podtabela w bazie, przypomnienie dołączone do jednego wpisu.
 replaceStateForTests({
-  version: 4, schemas: [{ id: 'svc', name: 'Service', chunks: {}, fragments: ['fr_parts'], fields: [{ id: 'title', type: 'text', isTitle: true }] }],
+  version: 5, schemas: [{ id: 'svc', name: 'Service', chunks: {}, fragments: ['fr_parts'], fields: [{ id: 'title', type: 'text', isTitle: true }] }],
   fragments: defaultFragments(), reminders: [],
   records: [{
     id: 'a', schemaId: 'svc', values: { title: 'Toyota' }, fragments: ['reminders', 'fr_payment'],
@@ -121,17 +122,33 @@ test('fragments: sub-table column is summed', [fieldNumber(car, 't_sum'), fieldN
 test('fragments: plugged reminder reaches the lists', [allReminders().length, datedItems()[0]?.date], [1, '2027-01-05']);
 test('search: text inside a sub-table', searchItems('oil').map((x) => x.id), ['a']);
 const undoFragment = removeFragment('fr_parts');
-test('fragments: delete removes data everywhere', [state.fragments.length, state.schemas[0].fragments, car.chunkData.fr_parts], [4, [], undefined]);
+test('fragments: delete removes data everywhere', [state.fragments.length, state.schemas[0].fragments, car.chunkData.fr_parts], [6, [], undefined]);
 undoFragment();
-test('fragments: undo brings it back', [state.fragments.length, state.schemas[0].fragments, state.records[0].chunkData.fr_parts.length], [5, ['fr_parts'], 2]);
+test('fragments: undo brings it back', [state.fragments.length, state.schemas[0].fragments, state.records[0].chunkData.fr_parts.length], [7, ['fr_parts'], 2]);
 
 // Zdjęcia i rysunki
 const v3 = normalize({ version: 3, schemas: [], records: [], reminders: [], fragments: [{ id: 'mine', kind: 'table', fields: [] }] });
-test('migration: photo and drawing fragments are added', v3.fragments.map((f) => f.id), ['mine', 'fr_photos', 'fr_drawing']);
+test('migration: photo and drawing fragments are added', v3.fragments.map((f) => f.id), ['mine', 'fr_photos', 'fr_drawing', 'fr_stock', 'fr_cycle']);
 car.chunkData.fr_photos = [{ id: 'p', media: 'm1', caption: 'Broken mirror' }];
 test('media: used images are collected', [...usedMedia([car])], ['m1']);
 test('search: photo caption', searchItems('mirror').map((x) => x.id), ['a']);
 test('media: only image data is accepted', [isImageData('data:image/png;base64,AAAA'), isImageData('data:text/html;base64,AAAA'), isImageData('javascript:alert(1)')], [true, false, false]);
+
+// Zapas i cykl (stała "dzisiejsza" data, żeby wynik nie zależał od dnia)
+const day = '2027-03-10';
+const pills = { ...emptyData('stock', day), qty: '20', perDay: '2', dose: '2', pack: '30' };
+test('stock: days left and run-out date', [forecast('stock', pills, day).daysLeft, forecast('stock', pills, day).date, forecast('stock', pills, day).level], [10, '2027-03-20', 'ok']);
+test('stock: use and refill', [useStock(pills, day).qty, refillStock(pills, day).qty], ['18', '50']);
+test('stock: goes down by itself', stockNow({ ...pills, auto: true, since: '2027-03-03' }, day), 6);
+test('stock: does not double count after use', stockNow(useStock({ ...pills, auto: true, since: '2027-03-03' }, day), day), 4);
+test('stock: empty form has no status', forecast('stock', emptyData('stock', day), day), null);
+const oil = { ...emptyData('cycle', day), every: '12', lastDate: '2027-01-31', everyKm: '10000', lastKm: '100000', kmNow: '103800', kmDate: day };
+const oilNow = forecast('cycle', oil, day);
+test('cycle: the earlier of time and mileage wins', [oilNow.kmLeft, oilNow.date, oilNow.level], [6200, '2027-05-11', 'ok']);
+test('cycle: month end is kept', forecast('cycle', { ...emptyData('cycle', day), every: '1', lastDate: '2027-01-31' }, day).date, '2027-02-28');
+test('cycle: overdue by mileage', forecast('cycle', { ...oil, kmNow: '111000' }, day).level, 'over');
+const doneOil = completeCycle(oil, day);
+test('cycle: done moves the next term and keeps history', [doneOil.lastDate, doneOil.lastKm, doneOil.history.length], [day, '103800', 1]);
 
 const failed = results.filter((r) => !r.ok).length;
 document.getElementById('out').textContent = `${results.length - failed} passed, ${failed} failed\n\n${results.map((r) => r.line).join('\n')}`;

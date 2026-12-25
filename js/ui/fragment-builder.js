@@ -8,7 +8,9 @@ import { uid, clone, getFragment, removeFragment } from '../model.js';
 import { openModal, refresh, closeModal, canLeave } from './modal.js';
 import { editFields, fieldList, finishFields, iconPicker, rename } from './field-editor.js';
 import { toast } from './toast.js';
-import { isMediaKind } from '../chunks/media.js';
+
+const KIND_ICONS = { photo: 'photo_camera', drawing: 'brush', stock: 'inventory_2', cycle: 'repeat' };
+const hasFields = (kind) => kind === 'section' || kind === 'table';
 import { icon } from './icons.js';
 
 let draft = null;
@@ -52,7 +54,7 @@ const view = () => html`
   </div>
   ${draft.id ? '' : html`<div class="form-group">
     <span class="form-label">${t('fragment.kind')}</span>
-    ${['section', 'table', 'photo', 'drawing'].map((kind) => html`<label class="chunk-toggle">
+    ${['section', 'table', 'photo', 'drawing', 'stock', 'cycle'].map((kind) => html`<label class="chunk-toggle">
       <span><span class="name">${t(`fragment.${kind}`)}</span><br><span class="desc">${t(`fragment.${kind}Desc`)}</span></span>
       <input type="radio" name="frKind" ${draft.kind === kind ? 'checked' : ''} data-change="fragment.kind" data-value="${kind}">
     </label>`)}
@@ -61,7 +63,7 @@ const view = () => html`
     <input type="checkbox" ${draft.checkable ? 'checked' : ''} data-change="fragment.checkable"> ${t('fragment.checkable')}
   </label></div>` : ''}
   ${iconPicker(draft.icon, 'fragment.icon')}
-  ${isMediaKind(draft.kind) ? '' : html`<div class="form-group">
+  ${!hasFields(draft.kind) ? '' : html`<div class="form-group">
     <span class="form-label">${t(draft.kind === 'table' ? 'fragment.columns' : 'fragment.fields')}</span>
     ${fieldList()}
   </div>`}
@@ -76,7 +78,7 @@ on('fragment.edit', (el) => openFragmentBuilder(el.dataset.id));
 on('fragment.name', (el) => rename(draft, el.value));
 on('fragment.kind', (el) => {
   draft.kind = el.dataset.value;
-  if (isMediaKind(draft.kind)) draft.icon = draft.kind === 'photo' ? 'photo_camera' : 'brush';
+  draft.icon = KIND_ICONS[draft.kind] || 'inventory_2';
   refresh();
 });
 on('fragment.checkable', (el) => { draft.checkable = el.checked; });
@@ -85,7 +87,7 @@ on('fragment.cancel', () => { if (canLeave()) leave(); });
 
 on('fragment.save', () => {
   if (!label(draft).trim()) return toast(t('fragment.needName'));
-  const fields = isMediaKind(draft.kind) ? [] : finishFields();
+  const fields = hasFields(draft.kind) ? finishFields() : [];
   if (!fields) return;
   const fragment = { ...draft, fields, id: draft.id || uid() };
   const index = state.fragments.findIndex((f) => f.id === fragment.id);

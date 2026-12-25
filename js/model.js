@@ -3,6 +3,7 @@
 import { state } from './core/store.js';
 import { t, label } from './core/i18n.js';
 import { evaluate } from './core/formula.js';
+import { forecast, FORECAST_KINDS } from './core/forecast.js';
 import { todayISO, shiftDate, parseDate, formatDate } from './core/dates.js';
 import { fieldTypes } from './fields/index.js';
 
@@ -39,7 +40,7 @@ export const customFragments = (record, schema) => activeFragmentIds(record, sch
 // Wiersze danych fragmentu: sekcja to jeden "wiersz", podtabela — wiele.
 export function fragmentRows(record, fragment) {
   const data = record.chunkData[fragment.id];
-  if (fragment.kind === 'photo' || fragment.kind === 'drawing') return [];
+  if (fragment.kind !== 'section' && fragment.kind !== 'table') return [];
   if (fragment.kind === 'table') return (Array.isArray(data) ? data : []).map((row) => row.values);
   return data && !Array.isArray(data) ? [data] : [];
 }
@@ -139,6 +140,23 @@ export function allReminders() {
   return [...own, ...fromDb];
 }
 
+// Stan wszystkich fragmentów "Zapas" i "Cykl" we wpisach.
+export function forecasts() {
+  return state.records.flatMap((record) => {
+    const schema = getSchema(record.schemaId);
+    if (!schema) return [];
+    return customFragments(record, schema).filter((f) => FORECAST_KINDS.includes(f.kind)).flatMap((fragment) => {
+      const data = record.chunkData[fragment.id];
+      const status = forecast(fragment.kind, data);
+      return status ? [{ record, schema, fragment, data, status }] : [];
+    });
+  });
+}
+
+// To, co się kończy lub jest po terminie — najpilniejsze na górze.
+export const alerts = () => forecasts().filter((x) => x.status.level !== 'ok')
+  .sort((a, b) => (a.status.date || '0').localeCompare(b.status.date || '0'));
+
 // Wszystko, co ma datę — dla Wydarzeń i Kalendarza.
 export function datedItems() {
   const items = state.reminders
@@ -151,6 +169,9 @@ export function datedItems() {
     if (!hasFragment(r, 'calendar', s) && !(r.fragments?.includes('reminders') && reminderChunk(r, s))) continue;
     const date = recordDate(r, s);
     if (date) items.push({ kind: 'record', id: r.id, title: recordTitle(r, s), sub: label(s), icon: s.icon, color: s.color, date });
+  }
+  for (const { record, schema, fragment, status } of forecasts()) {
+    if (status.date) items.push({ kind: 'record', id: record.id, title: recordTitle(record, schema), sub: label(fragment), icon: fragment.icon, color: schema.color, date: status.date });
   }
   return items;
 }

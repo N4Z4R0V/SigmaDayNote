@@ -8,6 +8,7 @@ import { todayISO } from '../core/dates.js';
 import { fieldTypes } from '../fields/index.js';
 import { getSchema, getFragment, fragmentRows, usedMedia } from '../model.js';
 import { getMedia, putMedia, isImageData } from './media.js';
+import { stockNow, forecast } from '../core/forecast.js';
 import { download } from './download.js';
 
 // Kopia zawiera dane i obrazy (pole "media").
@@ -55,6 +56,8 @@ export function exportCsv(schemaId) {
       ...fragments.flatMap((fr) => {
         const data = fragmentRows(r, fr);
         if (fr.kind === 'section') return fr.fields.map((f) => cell(f, data[0] || {}));
+        if (fr.kind === 'stock') return [r.chunkData[fr.id] ? stockNow(r.chunkData[fr.id]) : ''];
+        if (fr.kind === 'cycle') return [forecast('cycle', r.chunkData[fr.id])?.date || ''];
         // Obrazów nie da się zapisać w CSV — podajemy ich liczbę.
         if (fr.kind !== 'table') return [(r.chunkData[fr.id] || []).length];
         // Podtabela w jednej komórce: wiersze oddzielone " | ".

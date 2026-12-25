@@ -226,5 +226,14 @@
   .swatch.active { @apply border-white ring-2 ring-accent; }
   .pen-dot { @apply inline-block rounded-full bg-current; }
 
+  /* Zapas i cykl */
+  .status-box { @apply mb-2.5 rounded-xl border border-line bg-app px-3 py-2.5 text-sm font-semibold; }
+  .status-box.ok { @apply border-ok/40 bg-ok/10; }
+  .status-box.soon { @apply border-warn/50 bg-warn/10; }
+  .status-box.over { @apply border-danger/50 bg-danger/10; }
+  .card.alert { @apply items-center; }
+  .card.alert.soon { @apply border-warn/50; }
+  .card.alert.over { @apply border-danger/50; }
+
   .empty-box { @apply rounded-2xl border border-dashed border-line bg-surface px-4 py-6 text-center text-[13px] text-muted; }
 }

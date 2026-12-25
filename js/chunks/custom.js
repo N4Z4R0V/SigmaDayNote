@@ -6,6 +6,8 @@ import { fieldTypes, formatMoney, formatNumber } from '../fields/index.js';
 import { fragmentRows } from '../model.js';
 import { icon } from '../ui/icons.js';
 import { isMediaKind, mediaPanel, mediaBadges } from './media.js';
+import { forecastPanel, forecastBadges } from './forecast.js';
+import { FORECAST_KINDS } from '../core/forecast.js';
 
 const inputs = (fragment, values, row) =>
   fragment.fields.map((f) => fieldTypes.get(f.type)?.input(f, values[f.id], { frag: fragment.id, row }));
@@ -24,6 +26,7 @@ export function tableTotals(fragment, rows) {
 
 export function customPanel(draft, fragment) {
   if (isMediaKind(fragment.kind)) return mediaPanel(draft, fragment);
+  if (FORECAST_KINDS.includes(fragment.kind)) return forecastPanel(draft, fragment);
   const record = draft.data;
   const title = html`<div class="meta-panel-title"><span class="inline-item">${icon(fragment.icon)} ${label(fragment)}</span></div>`;
   if (fragment.kind === 'section') {
@@ -48,6 +51,7 @@ export function customPanel(draft, fragment) {
 
 export function customBadges(record, fragment) {
   if (isMediaKind(fragment.kind)) return mediaBadges(record, fragment);
+  if (FORECAST_KINDS.includes(fragment.kind)) return forecastBadges(record, fragment);
   const rows = fragmentRows(record, fragment);
   if (fragment.kind === 'table') {
     if (!rows.length) return '';

@@ -13,6 +13,8 @@ import { openFragmentBuilder } from './fragment-builder.js';
 import { isMediaKind, mediaViewer } from '../chunks/media.js';
 import { putMedia, getMedia, shrinkImage } from '../services/media.js';
 import { drawingView, startDrawing, drawingData, drawingChanged } from './drawing.js';
+import { FORECAST_KINDS, emptyData, forecast, stockNow, useStock, refillStock, setAuto, completeCycle } from '../core/forecast.js';
+import { statusText } from '../chunks/forecast.js';
 import { chunks } from '../chunks/index.js';
 import { linksPanel } from '../chunks/links.js';
 import { reminderPanel } from '../chunks/reminders.js';
@@ -70,7 +72,8 @@ function initFragment(data, schema, id, date = '') {
   }
   const fragment = getFragment(id);
   if (!fragment) return;
-  data.chunkData[id] = fragment.kind === 'section' ? defaults(fragment.fields, date) : [];
+  if (FORECAST_KINDS.includes(fragment.kind)) data.chunkData[id] = emptyData(fragment.kind);
+  else data.chunkData[id] = fragment.kind === 'section' ? defaults(fragment.fields, date) : [];
 }
 
 function defaults(fields, date = '') {
@@ -330,6 +333,40 @@ on('draw.save', async () => {
   }
 });
 
+// ---------- Zapas i Cykl ----------
+
+function changeForecast(frag, change) {
+  draft.data.chunkData[frag] = change(draft.data.chunkData[frag]);
+  refresh();
+}
+on('forecast.use', (el) => changeForecast(el.dataset.frag, useStock));
+on('forecast.refill', (el) => {
+  if (!(Number(draft.data.chunkData[el.dataset.frag].pack) > 0)) return toast(t('stock.needPack'));
+  changeForecast(el.dataset.frag, refillStock);
+});
+on('forecast.done', (el) => changeForecast(el.dataset.frag, completeCycle));
+on('forecast.auto', (el) => changeForecast(el.dataset.frag, (data) => setAuto(data, el.checked)));
+on('forecast.set', (el) => {
+  const { frag, key } = el.dataset;
+  const data = draft.data.chunkData[frag];
+  // Nowe zużycie dzienne nie może przeliczyć minionych dni.
+  if (key === 'perDay' && data.auto && data.qty !== '') {
+    data.qty = String(stockNow(data));
+    data.since = todayISO();
+    const qtyInput = document.getElementById(`fc_${frag}_qty`);
+    if (qtyInput) qtyInput.value = data.qty;
+  }
+  data[key] = el.value;
+  if (key === 'qty') data.since = todayISO();
+  if (key === 'kmNow') data.kmDate = todayISO();
+  // Odświeżamy tylko opis stanu, żeby nie zabrać kursora z pola.
+  const box = document.querySelector(`[data-status="${CSS.escape(frag)}"]`);
+  const { kind } = getFragment(frag);
+  if (!box) return;
+  box.textContent = statusText(kind, data);
+  box.className = `status-box ${forecast(kind, data)?.level || ''}`;
+});
+
 on('fragment.pick', () => { draft.picking = 'fragment'; refresh(); });
 on('fragment.attach', (el) => { attachFragment(el.dataset.id); refresh(); });
 on('fragment.unplug', (el) => {
@@ -448,7 +485,7 @@ on('editor.save', () => {
   if (draft.kind === 'record') {
     for (const fragment of state.fragments) {
       const data = draft.data.chunkData[fragment.id];
-      if (data && !isMediaKind(fragment.kind)) (fragment.kind === 'table' ? data.map((r) => r.values) : [data]).forEach((v) => applyFormulas(fragment, v));
+      if (data && fragment.fields.length) (fragment.kind === 'table' ? data.map((r) => r.values) : [data]).forEach((v) => applyFormulas(fragment, v));
     }
   }
   const index = list.findIndex((x) => x.id === draft.id);

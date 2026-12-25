@@ -30,7 +30,7 @@ Po minucie lub dwóch nowa wersja jest na GitHub Pages.
 
 ## Bazy i fragmenty
 
-Baza to rodzaj notatki (np. Tankowanie). Fragment to klocek, który do niej podłączasz: wbudowany (checklista, przypomnienie, kalendarz, powiązania) albo własny — sekcja pól, podtabela z formułami, zdjęcia lub rysunki. Własne fragmenty tworzysz w zakładce „Bazy”. W każdym wpisie możesz też dodać fragment tylko do niego.
+Baza to rodzaj notatki (np. Tankowanie). Fragment to klocek, który do niej podłączasz: wbudowany (checklista, przypomnienie, kalendarz, powiązania) albo własny — sekcja pól, podtabela z formułami, zdjęcia, rysunki, „Zapas” (kiedy się skończy) lub „Cykl” (następny termin co X czasu lub km). Własne fragmenty tworzysz w zakładce „Bazy”. W każdym wpisie możesz też dodać fragment tylko do niego.
 
 Lupa w nagłówku przeszukuje wszystkie wpisy. Po usunięciu pojawia się na kilka sekund przycisk „Cofnij”. Po 30 dniach bez kopii aplikacja o niej przypomni.
 

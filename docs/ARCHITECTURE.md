@@ -8,7 +8,7 @@ All HTML is built with the `html` template tag, which escapes every value. Keep 
 
 ```json
 {
-  "version": 4,
+  "version": 5,
   "fragments": [{ "id": "fr_parts", "kind": "table", "fields": [] }],
   "settings": { "lang": "en", "currency": "PLN", "wide": false },
   "schemas": [{ "id": "fuel", "nameKey": "tpl.fuel", "chunks": { "calendar": true }, "fields": [] }],
@@ -25,7 +25,7 @@ Template names use `nameKey` (translated); names typed by the user use `name`. F
 A database is a type of note. A fragment is a block plugged into it:
 
 - built-in behaviour (`js/chunks/index.js`): checklist, reminders, calendar, links;
-- user-defined (`state.fragments`): a **section** (group of fields), a **sub-table** (rows with columns and formulas), **photos** or **drawings**.
+- user-defined (`state.fragments`): a **section** (group of fields), a **sub-table** (rows with columns and formulas), **photos**, **drawings**, a **supply** (run-out forecast) or a **cycle** (next date by time or mileage; calculations in `js/core/forecast.js`).
 
 Images are kept in a separate IndexedDB (`js/services/media.js`); entries hold only their ids, backups include them in `media`, unused ones are removed at start.
 
