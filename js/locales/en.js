@@ -113,7 +113,8 @@ export default {
     'rem.before3d': '3 days before',
     'rem.before14d': '14 days before',
     'rem.signalLate': 'The notification is after the deadline. Set it earlier.',
-    'common.undo': 'Undo',
+    'common.yes': 'Yes',
+  'common.undo': 'Undo',
     'common.deleted': 'Deleted',
 
     'search.title': 'Search',

@@ -8,6 +8,7 @@ import { fieldTypes } from '../fields/index.js';
 import { chunks } from '../chunks/index.js';
 import { uid, clone, getSchema, getFragment, applyFormulas, removeSchema } from '../model.js';
 import { openModal, refresh, closeModal } from './modal.js';
+import { ask } from './picker.js';
 import { editFields, fieldList, finishFields, iconPicker, rename } from './field-editor.js';
 import { openFragmentBuilder } from './fragment-builder.js';
 import { toast } from './toast.js';
@@ -105,11 +106,11 @@ function view() {
         </select>
       </div>` : ''}
     </div>
+    ${draft.id ? html`<button type="button" class="btn btn-danger mb-3" data-action="builder.delete">${t('builder.delete')}</button>` : ''}
     <div class="sheet-footer">
       <button type="button" class="btn btn-primary" data-action="builder.save">${t('common.save')}</button>
       <button type="button" class="btn btn-secondary" data-action="modal.close">${t('common.cancel')}</button>
-    </div>
-    ${draft.id ? html`<button type="button" class="btn btn-danger mt-2" data-action="builder.delete">${t('builder.delete')}</button>` : ''}`;
+    </div>`;
 }
 
 // Kreator fragmentu otwarty z kreatora bazy wraca do niego z zachowanymi zmianami.
@@ -168,9 +169,9 @@ on('builder.save', () => {
   commit();
 });
 
-on('builder.delete', () => {
+on('builder.delete', async () => {
   const count = state.records.filter((r) => r.schemaId === draft.id).length;
-  if (!confirm(t('confirm.deleteDb', { name: label(draft), count }))) return;
+  if (!(await ask(t('confirm.deleteDb', { name: label(draft), count })))) return;
   const restore = removeSchema(draft.id);
   closeDatabase();
   closeModal();

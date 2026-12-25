@@ -3,6 +3,7 @@
 import { startActions } from './core/actions.js';
 import { load, subscribe, onStorageError, onBeforeSave, commit } from './core/store.js';
 import { watchImages, cleanMedia } from './services/media.js';
+import { startPicker } from './ui/picker.js';
 import { usedMedia } from './model.js';
 import { trackBackupAge } from './services/reminder-backup.js';
 import { loadStyles } from './ui/styles.js';
@@ -40,6 +41,7 @@ async function main() {
   onBeforeSave(trackBackupAge);
   if (trackBackupAge()) commit();
   rerender();
+  startPicker();
   startNavigation();
   watchImages();
   cleanMedia(usedMedia()).catch(console.error);

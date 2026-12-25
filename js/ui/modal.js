@@ -6,6 +6,7 @@
 
 import { $ } from '../core/dom.js';
 import { t } from '../core/i18n.js';
+import { ask } from './picker.js';
 
 let current = null;
 
@@ -42,10 +43,10 @@ export function closeModal() {
 }
 
 // Zwraca false, gdy użytkownik nie chce porzucać niezapisanych zmian.
-export const canLeave = () => !current?.isDirty() || confirm(t('confirm.discard'));
+export const canLeave = async () => !current?.isDirty() || ask(t('confirm.discard'));
 
-export function requestClose() {
-  if (canLeave()) closeModal();
+export async function requestClose() {
+  if (await canLeave()) closeModal();
 }
 
 export const modalDepth = () => (current ? 1 + current.depth() : 0);

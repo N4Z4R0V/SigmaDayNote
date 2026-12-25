@@ -111,7 +111,8 @@ export default {
     'rem.before3d': '3 dni wcześniej',
     'rem.before14d': '14 dni wcześniej',
     'rem.signalLate': 'Powiadomienie wypada po terminie. Ustaw je wcześniej.',
-    'common.undo': 'Cofnij',
+    'common.yes': 'Tak',
+  'common.undo': 'Cofnij',
     'common.deleted': 'Usunięto',
 
     'search.title': 'Szukaj',

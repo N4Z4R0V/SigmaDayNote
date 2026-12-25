@@ -6,6 +6,7 @@ import { t, label } from '../core/i18n.js';
 import { state, commit } from '../core/store.js';
 import { uid, clone, getFragment, removeFragment } from '../model.js';
 import { openModal, refresh, closeModal, canLeave } from './modal.js';
+import { ask } from './picker.js';
 import { editFields, fieldList, finishFields, iconPicker, rename } from './field-editor.js';
 import { toast } from './toast.js';
 
@@ -39,7 +40,7 @@ export function openFragmentBuilder(id = null, { onDone = null } = {}) {
     depth: () => (done ? 1 : 0),
     onBack: () => {
       if (!done) return false;
-      if (canLeave()) leave();
+      canLeave().then((ok) => { if (ok) leave(); });
       return true;
     }
   });
@@ -67,11 +68,11 @@ const view = () => html`
     <span class="form-label">${t(draft.kind === 'table' ? 'fragment.columns' : 'fragment.fields')}</span>
     ${fieldList()}
   </div>`}
+  ${draft.id && !done ? html`<button type="button" class="btn btn-danger mb-3" data-action="fragment.delete">${t('fragment.delete')}</button>` : ''}
   <div class="sheet-footer">
     <button type="button" class="btn btn-primary" data-action="fragment.save">${t('common.save')}</button>
     <button type="button" class="btn btn-secondary" data-action="fragment.cancel">${t('common.cancel')}</button>
-  </div>
-  ${draft.id && !done ? html`<button type="button" class="btn btn-danger mt-2" data-action="fragment.delete">${t('fragment.delete')}</button>` : ''}`;
+  </div>`;
 
 on('fragment.new', () => openFragmentBuilder());
 on('fragment.edit', (el) => openFragmentBuilder(el.dataset.id));
@@ -83,7 +84,7 @@ on('fragment.kind', (el) => {
 });
 on('fragment.checkable', (el) => { draft.checkable = el.checked; });
 on('fragment.icon', (el) => { draft.icon = el.dataset.value; refresh(); });
-on('fragment.cancel', () => { if (canLeave()) leave(); });
+on('fragment.cancel', () => { canLeave().then((ok) => { if (ok) leave(); }); });
 
 on('fragment.save', () => {
   if (!label(draft).trim()) return toast(t('fragment.needName'));
@@ -97,8 +98,8 @@ on('fragment.save', () => {
   leave(fragment.id);
 });
 
-on('fragment.delete', () => {
-  if (!confirm(t('confirm.deleteFragment', { name: label(draft) }))) return;
+on('fragment.delete', async () => {
+  if (!(await ask(t('confirm.deleteFragment', { name: label(draft) })))) return;
   const restore = removeFragment(draft.id);
   closeModal();
   commit();

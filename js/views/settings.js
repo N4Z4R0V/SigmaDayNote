@@ -1,5 +1,6 @@
 // Ustawienia: język, waluta, powiadomienia, kopie zapasowe.
 
+import { ask } from '../ui/picker.js';
 import { on } from '../core/actions.js';
 import { html } from '../core/dom.js';
 import { t, LOCALES, getLang, setLang } from '../core/i18n.js';
@@ -76,7 +77,7 @@ on('settings.import', async (el) => {
   if (!file) return;
   try {
     const { data, media } = await readBackup(file);
-    if (!confirm(t('confirm.import', { records: data.records.length, reminders: data.reminders.length }))) return;
+    if (!(await ask(t('confirm.import', { records: data.records.length, reminders: data.reminders.length })))) return;
     await restoreMedia(media);
     state.settings = data.settings;
     markBackedUp(); // właśnie wczytana kopia istnieje w pliku
@@ -92,8 +93,8 @@ on('settings.sample', () => {
   commit();
   toast(t('settings.sampleAdded'));
 });
-on('settings.reset', () => {
-  if (!confirm(t('confirm.reset'))) return;
+on('settings.reset', async () => {
+  if (!(await ask(t('confirm.reset')))) return;
   const { lang, currency, wide } = state.settings;
   replaceState(freshState({ lang, currency, wide }));
   clearMedia().catch(console.error);

@@ -35,7 +35,7 @@ export function customPanel(draft, fragment) {
   const rows = record.chunkData[fragment.id] || [];
   const totals = rows.length ? tableTotals(fragment, rows.map((r) => r.values)) : [];
   return html`<div class="meta-panel">${title}
-    ${rows.map((row, i) => html`<div class="table-row ${row.done ? 'done' : ''}">
+    ${rows.map((row, i) => html`<div class="sub-row ${row.done ? 'done' : ''}">
       <div class="row between">
         ${fragment.checkable
     ? html`<label class="check-line"><input type="checkbox" ${row.done ? 'checked' : ''} data-change="table.check" data-frag="${fragment.id}" data-row="${row.id}"> #${i + 1}</label>`

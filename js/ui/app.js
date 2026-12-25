@@ -10,6 +10,7 @@ import { todayISO, formatDate } from '../core/dates.js';
 import { icon } from './icons.js';
 import { modalBack, modalDepth } from './modal.js';
 import { startBack } from './back.js';
+import { pickerDepth, closePicker } from './picker.js';
 
 export const views = createRegistry();
 const HOME = 'reminders';
@@ -23,9 +24,9 @@ function go(id) {
 }
 
 export const startNavigation = () => startBack({
-  depth: () => modalDepth() + (views.get(current).depth?.() || 0) + (current === HOME ? 0 : 1),
+  depth: () => pickerDepth() + modalDepth() + (views.get(current).depth?.() || 0) + (current === HOME ? 0 : 1),
   back: () => {
-    if (modalBack() || views.get(current).back?.()) return;
+    if (closePicker() || modalBack() || views.get(current).back?.()) return;
     if (current !== HOME) go(HOME);
   }
 });
@@ -61,10 +62,8 @@ export function rerender() {
     <button type="button" class="nav-btn ${v.id === current ? 'active' : ''}" data-action="app.go" data-view="${v.id}">
       <span class="nav-icon">${icon(v.icon)}</span><span>${t(v.titleKey)}</span>
     </button>`);
-  const half = Math.ceil(tabs.length / 2);
-  $('#nav').innerHTML = html`${tabs.slice(0, half)}
-    <button type="button" class="fab-btn" data-action="add.open" aria-label="${t('common.add')}">${icon('add')}</button>
-    ${tabs.slice(half)}`;
+  $('#nav').innerHTML = html`${tabs}
+    <button type="button" class="fab-btn" data-action="add.open" aria-label="${t('common.add')}">${icon('add')}</button>`;
 }
 
 on('app.go', (el) => {

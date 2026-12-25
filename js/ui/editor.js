@@ -21,6 +21,7 @@ import { reminderPanel, signalIsLate } from '../chunks/reminders.js';
 import { uid, clone, getSchema, getFragment, activeFragmentIds, getRecord, getReminder, recordTitle, applyFormulas, removeItem, findAny } from '../model.js';
 import { downloadIcs, canExportIcs } from '../services/ics.js';
 import { openModal, refresh, closeModal, requestClose, canLeave, onModalClose } from './modal.js';
+import { ask } from './picker.js';
 import { toast } from './toast.js';
 import { icon } from './icons.js';
 
@@ -47,7 +48,8 @@ function show() {
     onBack: () => {
       if (!draft?.picking) return false;
       if (draft.picking === 'draw') {
-        if (!drawingChanged() || confirm(t('confirm.discard'))) closeCanvas();
+        if (!drawingChanged()) closeCanvas();
+        else ask(t('confirm.discard')).then((ok) => { if (ok) closeCanvas(); });
         return true;
       }
       draft.picking = false;
@@ -228,7 +230,7 @@ function attachFragment(id) {
 // ---------- Akcje ----------
 
 on('modal.close', requestClose);
-on('item.open', (el) => { if (canLeave()) openItem(el.dataset.id); });
+on('item.open', (el) => { canLeave().then((ok) => { if (ok) openItem(el.dataset.id); }); });
 
 on('record.field', (el) => {
   const { field, frag, row } = el.dataset;
@@ -315,7 +317,8 @@ async function openCanvas(item) {
 }
 on('media.draw', (el) => { draft.media = { frag: el.dataset.frag, id: null }; openCanvas(null); });
 on('media.edit', () => openCanvas(mediaItem()));
-on('draw.cancel', () => { if (!drawingChanged() || confirm(t('confirm.discard'))) closeCanvas(); });
+on('draw.cancel', () => { if (!drawingChanged()) closeCanvas();
+        else ask(t('confirm.discard')).then((ok) => { if (ok) closeCanvas(); }); });
 on('draw.save', async () => {
   const source = draft;
   if (!source.media.id && !drawingChanged()) return closeCanvas(); // pusta kartka
@@ -537,8 +540,8 @@ on('editor.delete', () => {
   toast(t('common.deleted'), { onUndo: () => { restore(); commit(); } });
 });
 
-on('editor.spawnReminder', () => {
-  if (!canLeave()) return;
+on('editor.spawnReminder', async () => {
+  if (!(await canLeave())) return;
   const record = getRecord(draft.id);
   openReminder(null, { title: `${label(getSchema(record.schemaId))}: ${recordTitle(record)}`, linkId: record.id });
 });

@@ -111,7 +111,8 @@ export default {
     'rem.before3d': 'за 3 дні',
     'rem.before14d': 'за 14 днів',
     'rem.signalLate': 'Сповіщення припадає після терміну. Встановіть його раніше.',
-    'common.undo': 'Скасувати',
+    'common.yes': 'Так',
+  'common.undo': 'Скасувати',
     'common.deleted': 'Видалено',
 
     'search.title': 'Пошук',
