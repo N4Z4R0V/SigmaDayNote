@@ -8,9 +8,27 @@ import { t, getLang } from '../core/i18n.js';
 import { state, commit } from '../core/store.js';
 import { todayISO, formatDate } from '../core/dates.js';
 import { icon } from './icons.js';
+import { modalBack, modalDepth } from './modal.js';
+import { startBack } from './back.js';
 
 export const views = createRegistry();
-let current = 'reminders';
+const HOME = 'reminders';
+let current = HOME;
+
+function go(id) {
+  views.get(current).leave?.();
+  current = id;
+  rerender();
+  window.scrollTo(0, 0);
+}
+
+export const startNavigation = () => startBack({
+  depth: () => modalDepth() + (views.get(current).depth?.() || 0) + (current === HOME ? 0 : 1),
+  back: () => {
+    if (modalBack() || views.get(current).back?.()) return;
+    if (current !== HOME) go(HOME);
+  }
+});
 
 export function rerender() {
   const view = views.get(current);
@@ -24,7 +42,7 @@ export function rerender() {
     </div>
     <div class="header-actions">
       <button type="button" class="icon-pill-btn" data-action="app.go" data-view="search" title="${t('search.title')}" aria-label="${t('search.title')}">${icon('search')}</button>
-      <button type="button" class="icon-pill-btn" data-action="app.wide" title="${t('app.wide')}" aria-label="${t('app.wide')}">${icon('desktop_windows')}</button>
+      <button type="button" class="icon-pill-btn max-sm:hidden" data-action="app.wide" title="${t('app.wide')}" aria-label="${t('app.wide')}">${icon('desktop_windows')}</button>
       <button type="button" class="icon-pill-btn" data-action="app.go" data-view="settings" title="${t('settings.title')}" aria-label="${t('settings.title')}">${icon('settings')}</button>
     </div>`;
 
@@ -50,10 +68,7 @@ export function rerender() {
 }
 
 on('app.go', (el) => {
-  views.get(current).leave?.();
-  current = el.dataset.view;
-  rerender();
-  window.scrollTo(0, 0);
+  go(el.dataset.view);
   document.querySelector('#view [data-autofocus]')?.focus();
 });
 on('app.wide', () => { state.settings.wide = !state.settings.wide; commit(); });

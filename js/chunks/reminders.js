@@ -6,19 +6,21 @@ import { REPEATS, formatDate } from '../core/dates.js';
 import { canExportIcs } from '../services/ics.js';
 import { icon } from '../ui/icons.js';
 
-export function reminderPanel(rem) {
+// config[część] === false ukrywa ją (ustawienie bazy).
+export function reminderPanel(rem, config = {}) {
+  const show = (part) => config[part] !== false;
   return html`<div class="meta-panel">
     <div class="meta-panel-title">
       <span>${icon('notifications')} ${t('rem.details')}</span>
       <label class="check-line"><input type="checkbox" id="remDone" ${rem.done ? 'checked' : ''} data-change="rem.set" data-key="done"> ${t('rem.done')}</label>
     </div>
 
-    <div class="form-group">
+    ${show('priority') ? html`<div class="form-group">
       <span class="form-label">${t('rem.priority')}</span>
       <div class="row">
         ${['P1', 'P2', 'P3'].map((p) => html`<button type="button" class="prio-btn ${rem.priority === p ? `active-${p}` : ''}" data-action="rem.priority" data-value="${p}">${icon('flag')} ${p}</button>`)}
       </div>
-    </div>
+    </div>` : ''}
 
     <div class="form-group">
       <label class="form-label warm" for="remDue">${icon('hourglass_empty')} ${t('rem.due')}</label>
@@ -30,19 +32,19 @@ export function reminderPanel(rem) {
     </div>
 
     <div class="grid-2 form-group">
-      <div>
+      ${show('repeat') ? html`<div>
         <label class="form-label" for="remRepeat">${icon('repeat')} ${t('rem.repeat')}</label>
         <select class="form-select" id="remRepeat" data-change="rem.set" data-key="repeat">
           ${REPEATS.map((r) => html`<option value="${r}" ${rem.repeat === r ? 'selected' : ''}>${t(`repeat.${r}`)}</option>`)}
         </select>
-      </div>
-      <div>
+      </div>` : ''}
+      ${show('signal') ? html`<div>
         <label class="form-label" for="remSignal">${icon('notifications')} ${t('rem.signal')}</label>
         <input class="form-input" id="remSignal" type="datetime-local" value="${rem.remindAt || ''}" data-input="rem.set" data-key="remindAt">
-      </div>
+      </div>` : ''}
     </div>
 
-    <div class="form-group">
+    ${show('subtasks') ? html`<div class="form-group">
       <span class="form-label">${t('rem.subtasks')}</span>
       ${(rem.subtasks || []).map((s, i) => html`<div class="subtask-row">
         <input type="checkbox" ${s.done ? 'checked' : ''} data-change="sub.toggle" data-index="${i}">
@@ -53,9 +55,9 @@ export function reminderPanel(rem) {
         <input class="form-input" id="newSub" style="flex:1" placeholder="${t('rem.addStep')}" data-enter="sub.add" data-keep>
         <button type="button" class="btn-add" style="align-self:stretch" data-action="sub.add" aria-label="${t('common.add')}">${icon('add')}</button>
       </div>
-    </div>
+    </div>` : ''}
 
-    <div class="form-group">
+    ${show('notes') ? html`<div class="form-group">
       <span class="form-label warm">${icon('sticky_note_2')} ${t('rem.notes')}</span>
       ${(rem.quickNotes || []).map((n, i) => html`<div class="note-item">
         <div><div>${n.text}</div><div class="note-date">${formatDate(n.createdAt)}</div></div>
@@ -65,7 +67,7 @@ export function reminderPanel(rem) {
         <input class="form-input" id="newNote" style="flex:1" placeholder="${t('rem.addNote')}" data-enter="note.add" data-keep>
         <button type="button" class="btn-add red" style="align-self:stretch" data-action="note.add" aria-label="${t('common.add')}">${icon('add')}</button>
       </div>
-    </div>
+    </div>` : ''}
 
     <button type="button" class="icon-pill-btn full" data-action="rem.ics" ${canExportIcs(rem) ? '' : 'disabled'}>${icon('file_download')} ${t('rem.ics')}</button>
   </div>`;

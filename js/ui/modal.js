@@ -1,5 +1,8 @@
 // Okno modalne. Przekazujesz funkcję rysującą zawartość; refresh() rysuje ją
 // ponownie, zachowując fokus, przewinięcie i niezatwierdzony tekst (data-keep).
+//
+// onBack()  - cofnij podstronę okna; zwróć true, jeśli było dokąd
+// depth()   - ile takich podstron jest otwartych (dla przycisku "wstecz")
 
 import { $ } from '../core/dom.js';
 import { t } from '../core/i18n.js';
@@ -9,8 +12,8 @@ let current = null;
 const backdrop = () => $('#modalBackdrop');
 const sheet = () => $('#modalSheet');
 
-export function openModal(render, { isDirty = () => false } = {}) {
-  current = { render, isDirty };
+export function openModal(render, { isDirty = () => false, onBack = () => false, depth = () => 0 } = {}) {
+  current = { render, isDirty, onBack, depth };
   sheet().innerHTML = render();
   sheet().scrollTop = 0;
   backdrop().classList.add('open');
@@ -45,7 +48,15 @@ export function requestClose() {
   if (canLeave()) closeModal();
 }
 
+export const modalDepth = () => (current ? 1 + current.depth() : 0);
+
+export function modalBack() {
+  if (!current) return false;
+  if (!current.onBack()) requestClose();
+  return true;
+}
+
 export function startModal() {
   backdrop().addEventListener('click', (e) => { if (e.target === backdrop()) requestClose(); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) requestClose(); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && current) modalBack(); });
 }

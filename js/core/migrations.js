@@ -2,7 +2,9 @@
 // 1) zwiększ DATA_VERSION, 2) dopisz funkcję MIGRATIONS[staraWersja].
 // Dzięki temu stare kopie zapasowe nadal się wczytają.
 
-export const DATA_VERSION = 2;
+import { defaultFragments } from '../data/fragments.js';
+
+export const DATA_VERSION = 3;
 
 // Wersja 1 trzymała ikony baz jako emoji; od wersji 2 to nazwy ikon Material.
 const EMOJI_ICONS = {
@@ -16,7 +18,9 @@ const MIGRATIONS = {
     ...data,
     schemas: data.schemas.map((s) => ({ ...s, icon: EMOJI_ICONS[s?.icon] || 'inventory_2' })),
     version: 2
-  })
+  }),
+  // Wersja 3 dodaje własne fragmenty użytkownika.
+  2: (data) => ({ ...data, fragments: defaultFragments(), version: 3 })
 };
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -34,8 +38,9 @@ export function normalize(input) {
   return {
     version: DATA_VERSION,
     settings: { lang: 'en', currency: 'PLN', wide: false, ...(isObject(data.settings) ? data.settings : {}) },
-    schemas: list(data.schemas).map((s) => ({ ...s, chunks: s.chunks || {}, fields: list(s.fields) })),
-    records: list(data.records).map((r) => ({ ...r, values: r.values || {}, links: r.links || [], chunkData: r.chunkData || {} })),
+    schemas: list(data.schemas).map((s) => ({ ...s, chunks: s.chunks || {}, fields: list(s.fields), fragments: s.fragments || [], chunkConfig: s.chunkConfig || {} })),
+    fragments: list(data.fragments).map((f) => ({ ...f, kind: f.kind === 'table' ? 'table' : 'section', fields: list(f.fields) })),
+    records: list(data.records).map((r) => ({ ...r, values: r.values || {}, links: r.links || [], chunkData: r.chunkData || {}, fragments: r.fragments || [] })),
     reminders: list(data.reminders).map((r) => ({ ...r, title: String(r.title || ''), links: r.links || [], subtasks: r.subtasks || [], quickNotes: r.quickNotes || [] })),
     fired: isObject(data.fired) ? data.fired : {}
   };

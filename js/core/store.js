@@ -5,6 +5,7 @@ import * as storage from './storage.js';
 import { normalize, DATA_VERSION } from './migrations.js';
 import { setLang } from './i18n.js';
 import { defaultSchemas } from '../data/templates.js';
+import { defaultFragments } from '../data/fragments.js';
 
 export let state;
 
@@ -18,7 +19,7 @@ export const onStorageError = (fn) => { errorHandler = fn; };
 const emit = () => listeners.forEach((fn) => fn());
 
 export const freshState = (settings) =>
-  normalize({ version: DATA_VERSION, settings, schemas: defaultSchemas(), records: [], reminders: [] });
+  normalize({ version: DATA_VERSION, settings, schemas: defaultSchemas(), fragments: defaultFragments(), records: [], reminders: [] });
 
 export async function load() {
   // Błąd odczytu celowo przerywa start: nie wolno nadpisać danych pustymi.

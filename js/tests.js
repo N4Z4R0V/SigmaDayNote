@@ -9,7 +9,8 @@ import { normalize } from './core/migrations.js';
 import { defaultSchemas } from './data/templates.js';
 import { buildIcs } from './services/ics.js';
 import { csvCell } from './services/backup.js';
-import { applyFormulas, checklistStats, toggleDone, removeItem, removeSchema, searchItems, fold } from './model.js';
+import { applyFormulas, checklistStats, toggleDone, removeItem, removeSchema, searchItems, fold, activeFragmentIds, fieldNumber, allReminders, datedItems, removeFragment } from './model.js';
+import { defaultFragments } from './data/fragments.js';
 import { replaceStateForTests, state } from './core/store.js';
 import { hasIcon } from './ui/icons.js';
 import { chunks } from './chunks/index.js';
@@ -64,7 +65,7 @@ const enKeys = Object.keys(LOCALES.en.strings).sort();
 for (const [code, locale] of Object.entries(LOCALES)) {
   test(`i18n: ${code} has the same keys as en`, Object.keys(locale.strings).sort(), enKeys);
 }
-const tplKeys = defaultSchemas().flatMap((s) => [s, ...s.fields, ...s.fields.flatMap((f) => f.options || [])]).map((x) => x.nameKey).filter(Boolean);
+const tplKeys = [...defaultSchemas(), ...defaultFragments()].flatMap((s) => [s, ...s.fields, ...s.fields.flatMap((f) => f.options || [])]).map((x) => x.nameKey).filter(Boolean);
 test('i18n: template keys exist', tplKeys.filter((k) => !LOCALES.en.strings[k]), []);
 setLang('pl');
 test('i18n: Polish plurals', [t('db.count', { count: 1 }), t('db.count', { count: 3 }), t('db.count', { count: 5 })], ['1 wpis', '3 wpisy', '5 wpisów']);
@@ -73,12 +74,13 @@ test('i18n: Ukrainian plurals', [t('db.count', { count: 21 }), t('db.count', { c
 
 setLang('en');
 const old = normalize({ version: 1, schemas: [{ id: 's', icon: '⛽', fields: [] }, { id: 'u', icon: '?', fields: [] }], records: [], reminders: [] });
-test('migration: emoji icons become Material names', [old.version, old.schemas[0].icon, old.schemas[1].icon], [2, 'local_gas_station', 'inventory_2']);
+test('migration: emoji icons become Material names', [old.schemas[0].icon, old.schemas[1].icon], ['local_gas_station', 'inventory_2']);
+test('migration: old data gets starter fragments', [old.version, old.fragments.length, old.schemas[0].fragments], [3, 3, []]);
 test('icons: templates and chunks exist', [...defaultSchemas(), ...chunks.all()].map((x) => x.icon).filter((n) => !hasIcon(n)), []);
 
 // Stan tylko w pamięci — nic nie jest zapisywane.
 replaceStateForTests({
-  version: 2, schemas: defaultSchemas(), reminders: [{ id: 'm', title: 'Żółw — karma', links: ['r2'] }],
+  version: 3, schemas: defaultSchemas(), reminders: [{ id: 'm', title: 'Żółw — karma', links: ['r2'] }],
   records: [
     { id: 'r1', schemaId: 'notes', values: { title: 'Alpha' } },
     { id: 'r2', schemaId: 'shopping', values: { title: 'Weekend' }, chunkData: { checklist: [{ text: 'Rye bread' }] } },
@@ -97,6 +99,29 @@ test('undo: item returns to its place with links', snap(), before);
 const undoDb = removeSchema('notes');
 undoDb();
 test('undo: database returns with entries', snap(), before);
+
+// Fragmenty: sekcja i podtabela w bazie, przypomnienie dołączone do jednego wpisu.
+replaceStateForTests({
+  version: 3, schemas: [{ id: 'svc', name: 'Service', chunks: {}, fragments: ['fr_parts'], fields: [{ id: 'title', type: 'text', isTitle: true }] }],
+  fragments: defaultFragments(), reminders: [],
+  records: [{
+    id: 'a', schemaId: 'svc', values: { title: 'Toyota' }, fragments: ['reminders', 'fr_payment'],
+    chunkData: {
+      reminders: { done: false, dueAt: '2027-01-05T10:00' },
+      fr_parts: [{ id: '1', values: { t_part: 'Oil filter', t_sum: 40 } }, { id: '2', values: { t_part: 'Plug', t_sum: 15 } }],
+      fr_payment: { p_amount: '99', p_due: '2027-02-01' }
+    }
+  }]
+});
+const car = state.records[0];
+test('fragments: database and entry fragments together', activeFragmentIds(car), ['fr_parts', 'reminders', 'fr_payment']);
+test('fragments: sub-table column is summed', [fieldNumber(car, 't_sum'), fieldNumber(car, 'p_amount')], [55, 99]);
+test('fragments: plugged reminder reaches the lists', [allReminders().length, datedItems()[0]?.date], [1, '2027-01-05']);
+test('search: text inside a sub-table', searchItems('oil').map((x) => x.id), ['a']);
+const undoFragment = removeFragment('fr_parts');
+test('fragments: delete removes data everywhere', [state.fragments.length, state.schemas[0].fragments, car.chunkData.fr_parts], [2, [], undefined]);
+undoFragment();
+test('fragments: undo brings it back', [state.fragments.length, state.schemas[0].fragments, state.records[0].chunkData.fr_parts.length], [3, ['fr_parts'], 2]);
 
 const failed = results.filter((r) => !r.ok).length;
 document.getElementById('out').textContent = `${results.length - failed} passed, ${failed} failed\n\n${results.map((r) => r.line).join('\n')}`;

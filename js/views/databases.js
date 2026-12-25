@@ -7,7 +7,8 @@ import { state } from '../core/store.js';
 import { formatDate } from '../core/dates.js';
 import { fieldTypes } from '../fields/index.js';
 import { chunks } from '../chunks/index.js';
-import { getSchema, recordTitle, reminderChunk, checklistStats, sumField } from '../model.js';
+import { getSchema, getFragment, activeFragmentIds, recordTitle, reminderChunk, checklistStats, sumField } from '../model.js';
+import { customBadges, tableTotals } from '../chunks/custom.js';
 import { openRecord } from '../ui/editor.js';
 import { exportCsv } from '../services/backup.js';
 import { rerender } from '../ui/app.js';
@@ -27,10 +28,23 @@ function list() {
         <span class="row">
           ${chunks.all().filter((c) => s.chunks[c.id]).map((c) => html`<span class="mini-badge" title="${t(`chunk.${c.id}.name`)}">${icon(c.icon)}</span>`)}
           ${s.fields.some((f) => f.type === 'formula') ? html`<span class="mini-badge formula">${icon('calculate')}</span>` : ''}
+          ${(s.fragments || []).map(getFragment).filter(Boolean).map((f) => html`<span class="mini-badge chunk" title="${label(f)}">${icon(f.icon)}</span>`)}
         </span>
       </button>`)}
       <button type="button" class="db-card new" data-action="schema.new">
         <span class="big-icon">${icon('add')}</span><b>${t('db.create')}</b>
+      </button>
+    </div>
+    <h2 class="section-title">${icon('extension')} ${t('fragment.list')}</h2>
+    <p class="hint">${t('fragment.listHint')}</p>
+    <div class="db-grid">
+      ${state.fragments.map((f) => html`<button type="button" class="db-card" data-action="fragment.edit" data-id="${f.id}">
+        <span class="big-icon">${icon(f.icon)}</span>
+        <b>${label(f)}</b>
+        <span class="hint">${t(`fragment.${f.kind}`)} · ${f.fields.map(label).join(', ')}</span>
+      </button>`)}
+      <button type="button" class="db-card new" data-action="fragment.new">
+        <span class="big-icon">${icon('add')}</span><b>${t('fragment.newTitle')}</b>
       </button>
     </div>
   </div>`;
@@ -40,14 +54,16 @@ function recordCard(record, schema) {
   const rem = reminderChunk(record, schema);
   const previews = [];
   const formulas = [];
+  const titleField = schema.fields.find((f) => f.isTitle) || schema.fields[0];
   for (const f of schema.fields) {
-    if (f.isTitle) continue;
+    if (f === titleField) continue;
     const text = fieldTypes.get(f.type)?.format(f, record.values[f.id]);
     if (!text) continue;
     if (f.type === 'formula') formulas.push(html`<span class="mini-badge formula">${icon('calculate')} ${label(f)}: ${text}</span>`);
     else previews.push(html`<span>${label(f)}: ${text.slice(0, 80)}</span>`);
   }
-  const stats = schema.chunks.checklist ? checklistStats(record.chunkData.checklist) : null;
+  const active = activeFragmentIds(record, schema);
+  const stats = active.includes('checklist') ? checklistStats(record.chunkData.checklist) : null;
 
   return html`<div class="card ${rem?.done ? 'done' : ''}" data-action="item.open" data-id="${record.id}">
     <div class="card-icon" style="background:${schema.color}22;color:${schema.color}">${icon(schema.icon)}</div>
@@ -58,7 +74,7 @@ function recordCard(record, schema) {
       </div>
       <div class="card-meta">${previews.slice(0, 4)}</div>
       <div class="card-badges">
-        ${chunks.all().filter((c) => schema.chunks[c.id]).map((c) => c.badges?.(record, schema))}
+        ${active.map((id) => (chunks.get(id) ? chunks.get(id).badges?.(record, schema) : getFragment(id) && customBadges(record, getFragment(id))))}
         ${formulas}
       </div>
       ${stats?.total ? html`<div class="progress"><div style="width:${Math.round((stats.done / stats.total) * 100)}%"></div></div>` : ''}
@@ -72,6 +88,12 @@ function single(schema) {
   const totals = schema.fields
     .filter((f) => fieldTypes.get(f.type)?.numeric)
     .map((f) => html`<span class="mini-badge formula">Σ ${label(f)}: ${fieldTypes.get(f.type).format(f, sumField(records, f.id))}</span>`);
+
+  // Sumy kolumn z podtabel dołączonych do tej bazy.
+  for (const fr of (schema.fragments || []).map(getFragment).filter((f) => f?.kind === 'table')) {
+    const rows = records.flatMap((r) => (r.chunkData[fr.id] || []).map((row) => row.values));
+    if (rows.length) totals.push(...tableTotals(fr, rows).map((x) => html`<span class="mini-badge chunk">Σ ${label(fr)} · ${x.name}: ${x.text}</span>`));
+  }
 
   return html`<div class="content">
     <div class="row">
@@ -94,6 +116,14 @@ export const databasesView = {
     return s ? html`${icon(s.icon)} ${label(s)}` : t('db.title');
   },
   leave: closeDatabase,
+  // Dla przycisku "wstecz": otwarta baza to jeden poziom w głąb.
+  depth: () => (activeId ? 1 : 0),
+  back: () => {
+    if (!activeId) return false;
+    activeId = null;
+    rerender();
+    return true;
+  },
   render() {
     const schema = activeId && getSchema(activeId);
     return schema ? single(schema) : list();

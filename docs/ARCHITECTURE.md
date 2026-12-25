@@ -8,7 +8,8 @@ All HTML is built with the `html` template tag, which escapes every value. Keep 
 
 ```json
 {
-  "version": 2,
+  "version": 3,
+  "fragments": [{ "id": "fr_parts", "kind": "table", "fields": [] }],
   "settings": { "lang": "en", "currency": "PLN", "wide": false },
   "schemas": [{ "id": "fuel", "nameKey": "tpl.fuel", "chunks": { "calendar": true }, "fields": [] }],
   "records": [{ "id": "id_1", "schemaId": "fuel", "values": {}, "links": [], "chunkData": {} }],
@@ -18,6 +19,18 @@ All HTML is built with the `html` template tag, which escapes every value. Keep 
 ```
 
 Template names use `nameKey` (translated); names typed by the user use `name`. Formulas refer to fields by ID.
+
+## Fragments
+
+A database is a type of note. A fragment is a block plugged into it:
+
+- built-in behaviour (`js/chunks/index.js`): checklist, reminders, calendar, links;
+- user-defined (`state.fragments`): a **section** (group of fields) or a **sub-table** (rows with columns and formulas).
+
+`schema.chunks` and `schema.fragments` apply to every entry of a database, `record.fragments` to one entry only. `activeFragmentIds()` in `js/model.js` joins them. Fragment data lives in `record.chunkData[fragmentId]`.
+`schema.chunkConfig[chunkId][part] = false` hides a part of a built-in fragment.
+
+The system Back button is handled in `js/ui/back.js`; a view or modal with inner levels reports them through `depth()` and `back()` / `onBack()`.
 
 ## Add things
 
@@ -40,7 +53,6 @@ After adding a file, list it in `FILES` in `sw.js`. After a change, open `tests.
 
 ## Ideas for later
 
-- Per-database chunk settings (e.g. hide priority for medicines).
-- User-defined chunks: reusable field sections and sub-tables.
+- New fragment kinds (photo, drawing, map).
 - Automations (`if pills left <= 3, create a reminder`).
 - Telegram or server notifications; Capacitor wrapper for an `.apk`.

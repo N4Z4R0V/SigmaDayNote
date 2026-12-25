@@ -7,11 +7,13 @@ import { t, label } from '../core/i18n.js';
 import { state, commit } from '../core/store.js';
 import { todayISO, addDays } from '../core/dates.js';
 import { toDisplay } from '../core/formula.js';
-import { fieldTypes } from '../fields/index.js';
+import { fieldTypes, formulaKey } from '../fields/index.js';
+import { customPanel, tableTotals } from '../chunks/custom.js';
+import { openFragmentBuilder } from './fragment-builder.js';
 import { chunks } from '../chunks/index.js';
 import { linksPanel } from '../chunks/links.js';
 import { reminderPanel } from '../chunks/reminders.js';
-import { uid, clone, getSchema, getRecord, getReminder, recordTitle, applyFormulas, removeItem, findAny } from '../model.js';
+import { uid, clone, getSchema, getFragment, activeFragmentIds, getRecord, getReminder, recordTitle, applyFormulas, removeItem, findAny } from '../model.js';
 import { downloadIcs, canExportIcs } from '../services/ics.js';
 import { openModal, refresh, closeModal, requestClose, canLeave, onModalClose } from './modal.js';
 import { toast } from './toast.js';
@@ -23,9 +25,47 @@ onModalClose(() => { draft = null; });
 const isDirty = () => !!draft && JSON.stringify(draft.data) !== draft.snapshot;
 const currentReminder = () => (draft.kind === 'reminder' ? draft.data : draft.data.chunkData.reminders);
 
+// picking: false | 'links' | 'fragment' — podstrona okna.
+function show() {
+  openModal(view, {
+    isDirty,
+    depth: () => (draft?.picking ? 1 : 0),
+    onBack: () => {
+      if (!draft?.picking) return false;
+      draft.picking = false;
+      refresh();
+      return true;
+    }
+  });
+}
+
 function start(next) {
   draft = { ...next, picking: false, snapshot: JSON.stringify(next.data) };
-  openModal(view, { isDirty });
+  show();
+}
+
+// Początkowe dane fragmentu we wpisie (jeśli jeszcze ich nie ma).
+function initFragment(data, schema, id, date = '') {
+  if (data.chunkData[id] !== undefined) return;
+  const chunk = chunks.get(id);
+  if (chunk) {
+    if (chunk.init) data.chunkData[id] = chunk.init(schema, date);
+    return;
+  }
+  const fragment = getFragment(id);
+  if (!fragment) return;
+  data.chunkData[id] = fragment.kind === 'table' ? [] : defaults(fragment.fields, date);
+}
+
+function defaults(fields, date = '') {
+  const values = {};
+  for (const f of fields) {
+    // Daty w sekcjach i wierszach zostają puste — nie każda gwarancja zaczyna się dziś.
+    const value = f.type === 'date' ? undefined : fieldTypes.get(f.type)?.defaultValue?.(date, f);
+    if (value !== undefined) values[f.id] = value;
+  }
+  applyFormulas({ fields }, values);
+  return values;
 }
 
 export function openReminder(id = null, { date = '', title = '', linkId = null } = {}) {
@@ -44,16 +84,15 @@ export function openRecord(schemaId, id = null, { date = '' } = {}) {
   const schema = getSchema(schemaId);
   if (!schema) return;
   const existing = id && getRecord(id);
-  const data = existing ? clone(existing) : { schemaId, values: {}, links: [], chunkData: {} };
+  const data = existing ? clone(existing) : { schemaId, values: {}, links: [], chunkData: {}, fragments: [] };
+  data.fragments ||= [];
   if (!existing) {
     for (const f of schema.fields) {
       const value = fieldTypes.get(f.type)?.defaultValue?.(date, f);
       if (value !== undefined) data.values[f.id] = value;
     }
   }
-  for (const chunk of chunks.all()) {
-    if (schema.chunks[chunk.id] && chunk.init && !data.chunkData[chunk.id]) data.chunkData[chunk.id] = chunk.init(schema, date);
-  }
+  for (const fragmentId of activeFragmentIds(data, schema)) initFragment(data, schema, fragmentId, date);
   applyFormulas(schema, data.values);
   start({ kind: 'record', id: existing ? id : null, schemaId, data });
 }
@@ -67,13 +106,27 @@ export function openItem(id) {
 
 // ---------- Rysowanie ----------
 
-const footer = () => html`
+// Przyciski zawsze widoczne na dole okna (wygodne na telefonie).
+const footer = () => html`<div class="sheet-footer">
   <button type="button" class="btn btn-primary" data-action="editor.save">${t('common.save')}</button>
-  ${draft.id ? html`<button type="button" class="btn btn-danger" data-action="editor.delete">${t('common.delete')}</button>` : ''}
-  <button type="button" class="btn btn-secondary" data-action="modal.close">${t('common.cancel')}</button>`;
+  <button type="button" class="btn btn-secondary" data-action="modal.close">${t('common.cancel')}</button>
+  ${draft.id ? html`<button type="button" class="btn btn-danger" data-action="editor.delete" aria-label="${t('common.delete')}">${icon('delete')}</button>` : ''}
+</div>`;
+
+// Panel jednego fragmentu; dołączony tylko do tego wpisu można odpiąć.
+function fragmentPanel(schema, id) {
+  const chunk = chunks.get(id);
+  const fragment = chunk ? null : getFragment(id);
+  const body = chunk ? chunk.panel?.(draft, schema.chunkConfig?.[id]) : fragment && customPanel(draft, fragment);
+  const own = draft.data.fragments.includes(id) && !schema.chunks[id] && !schema.fragments?.includes(id);
+  if (!own) return body;
+  const name = chunk ? t(`chunk.${id}.name`) : label(fragment);
+  return html`${body}<button type="button" class="unplug" data-action="fragment.unplug" data-id="${id}">${icon('close')} ${t('fragment.unplug', { name })}</button>`;
+}
 
 function view() {
-  if (draft.picking) return pickerView();
+  if (draft.picking === 'links') return pickerView();
+  if (draft.picking === 'fragment') return fragmentPicker();
   if (draft.kind === 'reminder') {
     return html`
       <div class="modal-title">${icon('notifications')} ${t(draft.id ? 'rem.editTitle' : 'rem.newTitle')}</div>
@@ -88,17 +141,22 @@ function view() {
   }
 
   const schema = getSchema(draft.schemaId);
-  const active = chunks.all().filter((c) => schema.chunks[c.id]);
+  const active = activeFragmentIds(draft.data, schema);
+  const names = active.map((id) => (chunks.get(id) ? { icon: chunks.get(id).icon, name: t(`chunk.${id}.name`) }
+    : getFragment(id) && { icon: getFragment(id).icon, name: label(getFragment(id)) })).filter(Boolean);
   const fields = schema.fields.map((f) => fieldTypes.get(f.type)?.input(f, draft.data.values[f.id]));
 
   return html`
     <div class="modal-title">${icon(schema.icon)} ${t(draft.id ? 'record.edit' : 'record.new')}: ${label(schema)}</div>
-    <div class="modal-sub row">${active.length ? active.map((c) => html`<span class="inline-item">${icon(c.icon)} ${t(`chunk.${c.id}.name`)}</span>`) : t('record.dataOnly')}</div>
+    <div class="modal-sub row">${names.length ? names.map((x) => html`<span class="inline-item">${icon(x.icon)} ${x.name}</span>`) : t('record.dataOnly')}</div>
     ${fields}
     ${schema.fields.filter((f) => f.type === 'formula').map((f) =>
       html`<div class="hint">${icon('calculate')} ${label(f)} = ${toDisplay(f.formula, schema.fields, label)}</div>`)}
-    ${active.map((c) => c.panel?.(draft))}
-    ${!schema.chunks.reminders && draft.id ? html`<div class="form-group">
+    ${active.map((id) => fragmentPanel(schema, id))}
+    <div class="form-group">
+      <button type="button" class="icon-pill-btn accent full" data-action="fragment.pick">${icon('extension')} ${t('fragment.plug')}</button>
+    </div>
+    ${!active.includes('reminders') && draft.id ? html`<div class="form-group">
       <button type="button" class="icon-pill-btn full" data-action="editor.spawnReminder">${icon('notifications')} ${t('record.spawnReminder')}</button>
     </div>` : ''}
     ${footer()}`;
@@ -119,21 +177,96 @@ function pickerView() {
     <button type="button" class="btn btn-secondary" data-action="links.back">${icon('arrow_back')} ${t('common.back')}</button>`;
 }
 
+function fragmentPicker() {
+  const schema = getSchema(draft.schemaId);
+  const active = new Set(activeFragmentIds(draft.data, schema));
+  const choices = [
+    ...chunks.all().map((c) => ({ id: c.id, icon: c.icon, name: t(`chunk.${c.id}.name`), hint: t(`chunk.${c.id}.desc`) })),
+    ...state.fragments.map((f) => ({ id: f.id, icon: f.icon, name: label(f), hint: t(`fragment.${f.kind}`) }))
+  ].filter((x) => !active.has(x.id));
+
+  return html`
+    <div class="modal-title">${icon('extension')} ${t('fragment.plug')}</div>
+    <div class="modal-sub">${t('fragment.plugHint')}</div>
+    <div class="content px-0 mb-3">
+      ${choices.map((x) => html`<div class="card" data-action="fragment.attach" data-id="${x.id}">
+        <div class="big-icon">${icon(x.icon)}</div>
+        <div class="card-body"><div class="card-title">${x.name}</div><div class="hint">${x.hint}</div></div>
+      </div>`)}
+    </div>
+    <button type="button" class="btn btn-primary" data-action="fragment.create">${icon('add')} ${t('fragment.newTitle')}</button>
+    <button type="button" class="btn btn-secondary" data-action="links.back">${icon('arrow_back')} ${t('common.back')}</button>`;
+}
+
+function attachFragment(id) {
+  draft.data.fragments.push(id);
+  initFragment(draft.data, getSchema(draft.schemaId), id);
+  draft.picking = false;
+}
+
 // ---------- Akcje ----------
 
 on('modal.close', requestClose);
 on('item.open', (el) => { if (canLeave()) openItem(el.dataset.id); });
 
 on('record.field', (el) => {
-  draft.data.values[el.dataset.field] = el.type === 'checkbox' ? el.checked : el.value;
-  // Formuły liczą się na żywo; podmieniamy tylko wynik, więc fokus zostaje.
-  const schema = getSchema(draft.schemaId);
-  applyFormulas(schema, draft.data.values);
-  for (const f of schema.fields.filter((x) => x.type === 'formula')) {
-    const out = document.querySelector(`[data-formula="${CSS.escape(f.id)}"]`);
-    const value = draft.data.values[f.id];
+  const { field, frag, row } = el.dataset;
+  const fragment = frag ? getFragment(frag) : null;
+  const rows = fragment?.kind === 'table' ? draft.data.chunkData[frag] : null;
+  const values = !fragment ? draft.data.values : rows ? rows.find((r) => r.id === row).values : draft.data.chunkData[frag];
+  values[field] = el.type === 'checkbox' ? el.checked : el.value;
+
+  // Formuły liczą się na żywo; podmieniamy tylko wyniki, więc fokus zostaje.
+  const fields = fragment ? fragment.fields : getSchema(draft.schemaId).fields;
+  applyFormulas({ fields }, values);
+  for (const f of fields.filter((x) => x.type === 'formula')) {
+    const out = document.querySelector(`[data-formula="${CSS.escape(formulaKey(f, { frag, row }))}"]`);
+    const value = values[f.id];
     if (out) out.textContent = value === null ? '—' : fieldTypes.get('formula').format(f, value);
   }
+  if (!rows) return;
+  for (const total of tableTotals(fragment, rows.map((r) => r.values))) {
+    const out = document.querySelector(`[data-total="${CSS.escape(`${frag}|${total.id}`)}"]`);
+    if (out) out.textContent = total.text;
+  }
+});
+
+on('table.add', (el) => {
+  const fragment = getFragment(el.dataset.frag);
+  draft.data.chunkData[fragment.id].push({ id: uid(), done: false, values: defaults(fragment.fields) });
+  refresh();
+});
+on('table.check', (el) => {
+  draft.data.chunkData[el.dataset.frag].find((r) => r.id === el.dataset.row).done = el.checked;
+  refresh();
+});
+on('table.remove', (el) => {
+  const { frag, row } = el.dataset;
+  const rows = draft.data.chunkData[frag];
+  const index = rows.findIndex((r) => r.id === row);
+  const [removed] = rows.splice(index, 1);
+  const source = draft;
+  refresh();
+  // Cofnięcie działa tylko, dopóki ten formularz jest otwarty (wiersze nie są jeszcze zapisane).
+  toast(t('common.deleted'), { onUndo: () => { if (draft === source) { rows.splice(index, 0, removed); refresh(); } } });
+});
+
+on('fragment.pick', () => { draft.picking = 'fragment'; refresh(); });
+on('fragment.attach', (el) => { attachFragment(el.dataset.id); refresh(); });
+on('fragment.unplug', (el) => {
+  draft.data.fragments = draft.data.fragments.filter((x) => x !== el.dataset.id);
+  delete draft.data.chunkData[el.dataset.id];
+  refresh();
+});
+on('fragment.create', () => {
+  const source = draft;
+  openFragmentBuilder(null, {
+    onDone: (savedId) => {
+      draft = source;
+      if (savedId) attachFragment(savedId);
+      show();
+    }
+  });
 });
 
 on('rem.title', (el) => { draft.data.title = el.value; });
@@ -174,7 +307,7 @@ on('sub.remove', (el) => { currentReminder().subtasks.splice(el.dataset.index, 1
 on('note.add', () => addFromInput('newNote', (text) => currentReminder().quickNotes.push({ text, createdAt: todayISO() })));
 on('note.remove', (el) => { currentReminder().quickNotes.splice(el.dataset.index, 1); refresh(); });
 
-on('links.pick', () => { draft.picking = true; refresh(); });
+on('links.pick', () => { draft.picking = 'links'; refresh(); });
 on('links.back', () => { draft.picking = false; refresh(); });
 on('links.attach', (el) => { draft.data.links.push(el.dataset.id); draft.picking = false; refresh(); });
 on('links.remove', (el) => { draft.data.links = draft.data.links.filter((l) => l !== el.dataset.id); refresh(); });
@@ -182,7 +315,9 @@ on('links.remove', (el) => { draft.data.links = draft.data.links.filter((l) => l
 // Checklista w zapisanym wpisie zapisuje się od razu (wygodne w sklepie).
 function changeChecklist(change) {
   draft.data.chunkData.checklist = change(draft.data.chunkData.checklist);
-  const saved = draft.id && getRecord(draft.id);
+  // Świeżo dołączona, jeszcze niezapisana checklista czeka na "Zapisz".
+  const record = draft.id && getRecord(draft.id);
+  const saved = record && activeFragmentIds(record).includes('checklist') ? record : null;
   if (saved) {
     saved.chunkData.checklist = clone(draft.data.chunkData.checklist);
     const snapshot = JSON.parse(draft.snapshot);
@@ -230,6 +365,13 @@ on('editor.save', () => {
   const list = draft.kind === 'reminder' ? state.reminders : state.records;
   if (draft.kind === 'reminder' && !draft.data.title.trim()) return toast(t('rem.needTitle'));
   if (draft.kind === 'record') applyFormulas(getSchema(draft.schemaId), draft.data.values);
+  // Zmiana definicji fragmentu mogła dodać formuły — przeliczamy przed zapisem.
+  if (draft.kind === 'record') {
+    for (const fragment of state.fragments) {
+      const data = draft.data.chunkData[fragment.id];
+      if (data) (fragment.kind === 'table' ? data.map((r) => r.values) : [data]).forEach((v) => applyFormulas(fragment, v));
+    }
+  }
   const index = list.findIndex((x) => x.id === draft.id);
   if (index >= 0) list[index] = draft.data;
   else list.unshift({ ...draft.data, id: uid() });

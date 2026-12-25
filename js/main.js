@@ -7,7 +7,7 @@ import { loadStyles } from './ui/styles.js';
 import { searchView } from './views/search.js';
 import { todayISO } from './core/dates.js';
 import { t } from './core/i18n.js';
-import { views, rerender } from './ui/app.js';
+import { views, rerender, startNavigation } from './ui/app.js';
 import { startModal } from './ui/modal.js';
 import { toast } from './ui/toast.js';
 import './ui/add-menu.js';
@@ -38,6 +38,7 @@ async function main() {
   onBeforeSave(trackBackupAge);
   if (trackBackupAge()) commit();
   rerender();
+  startNavigation();
   startNotifications();
 
   // Po północy odświeżamy "dziś".

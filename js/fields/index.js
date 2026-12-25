@@ -1,8 +1,8 @@
-// Typy pól w kreatorze baz. Aby dodać nowy typ (np. telefon, ocena gwiazdkowa),
+// Typy pól w kreatorze baz i fragmentów. Aby dodać nowy typ (np. telefon, ocena),
 // wywołaj fieldTypes.register({...}) i dodaj klucz tłumaczenia 'field.<id>'.
 //
 // numeric  - czy sumować w nagłówku bazy
-// input    - HTML pola w formularzu
+// input    - HTML pola w formularzu (ctx mówi, czy to pole bazy, sekcji czy wiersza)
 // format   - tekst pokazywany na karcie i w CSV
 
 import { createRegistry } from '../core/registry.js';
@@ -20,10 +20,14 @@ export const formatMoney = (n) =>
 
 const isEmpty = (v) => v === '' || v === null || v === undefined;
 
-const simpleInput = (type) => (field, value) =>
+export const formulaKey = (field, { frag = '', row = '' } = {}) => `${frag}|${row}|${field.id}`;
+const inputId = (field, ctx = {}) => `f_${ctx.frag || ''}_${ctx.row || ''}_${field.id}`;
+const attrs = (field, ctx = {}) => html`data-field="${field.id}" data-frag="${ctx.frag || ''}" data-row="${ctx.row || ''}"`;
+
+const simpleInput = (type) => (field, value, ctx) =>
   html`<div class="form-group">
-    <label class="form-label" for="f_${field.id}">${label(field)}</label>
-    <input class="form-input" id="f_${field.id}" type="${type}" step="any" value="${value ?? ''}" data-input="record.field" data-field="${field.id}">
+    <label class="form-label" for="${inputId(field, ctx)}">${label(field)}</label>
+    <input class="form-input" id="${inputId(field, ctx)}" type="${type}" step="any" value="${value ?? ''}" data-input="record.field" ${attrs(field, ctx)}>
   </div>`;
 
 const define = (id, extra = {}) =>
@@ -36,10 +40,10 @@ define('date', { format: (f, v) => formatDate(v), defaultValue: (prefill) => pre
 define('time');
 
 define('select', {
-  input: (field, value) =>
+  input: (field, value, ctx) =>
     html`<div class="form-group">
-      <label class="form-label" for="f_${field.id}">${label(field)}</label>
-      <select class="form-select" id="f_${field.id}" data-change="record.field" data-field="${field.id}">
+      <label class="form-label" for="${inputId(field, ctx)}">${label(field)}</label>
+      <select class="form-select" id="${inputId(field, ctx)}" data-change="record.field" ${attrs(field, ctx)}>
         ${(field.options || []).map((o) => html`<option value="${o.id}" ${value === o.id ? 'selected' : ''}>${label(o)}</option>`)}
       </select>
     </div>`,
@@ -48,18 +52,18 @@ define('select', {
 });
 
 define('textarea', {
-  input: (field, value) =>
+  input: (field, value, ctx) =>
     html`<div class="form-group">
-      <label class="form-label" for="f_${field.id}">${label(field)}</label>
-      <textarea class="form-textarea" id="f_${field.id}" data-input="record.field" data-field="${field.id}">${value ?? ''}</textarea>
+      <label class="form-label" for="${inputId(field, ctx)}">${label(field)}</label>
+      <textarea class="form-textarea" id="${inputId(field, ctx)}" data-input="record.field" ${attrs(field, ctx)}>${value ?? ''}</textarea>
     </div>`
 });
 
 define('checkbox', {
-  input: (field, value) =>
+  input: (field, value, ctx) =>
     html`<div class="form-group">
       <label class="check-line">
-        <input type="checkbox" id="f_${field.id}" ${value ? 'checked' : ''} data-change="record.field" data-field="${field.id}">
+        <input type="checkbox" id="${inputId(field, ctx)}" ${value ? 'checked' : ''} data-change="record.field" ${attrs(field, ctx)}>
         ${label(field)}
       </label>
     </div>`,
@@ -68,12 +72,11 @@ define('checkbox', {
 
 define('formula', {
   numeric: true,
-  input: (field, value) =>
+  input: (field, value, ctx) =>
     html`<div class="form-group">
       <span class="form-label">${icon('calculate')} ${label(field)} (${t('form.auto')})</span>
       <div class="formula-box">
-        <span class="formula-expr" data-formula-expr="${field.id}"></span>
-        <span class="formula-val" data-formula="${field.id}">${value === null ? '—' : fieldTypes.get('formula').format(field, value)}</span>
+        <span class="formula-val" data-formula="${formulaKey(field, ctx)}">${value === null || value === undefined ? '—' : fieldTypes.get('formula').format(field, value)}</span>
       </div>
     </div>`,
   format: (f, v) => (isEmpty(v) ? '' : (f.money ? formatMoney(Number(v)) : formatNumber(Number(v))))

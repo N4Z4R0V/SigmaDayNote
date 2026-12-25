@@ -22,14 +22,75 @@ export function recordTitle(record, schema = getSchema(record.schemaId)) {
   return (date && formatDate(record.values[date.id])) || t('common.untitled');
 }
 
+// ---------- Fragmenty ----------
+// Wpis ma fragmenty swojej bazy oraz te dołączone tylko do niego (record.fragments).
+
+export const getFragment = (id) => state.fragments.find((f) => f.id === id);
+
+export function activeFragmentIds(record, schema = getSchema(record.schemaId)) {
+  const builtIn = Object.keys(schema?.chunks || {}).filter((id) => schema.chunks[id]);
+  return [...new Set([...builtIn, ...(schema?.fragments || []), ...(record.fragments || [])])];
+}
+
+export const hasFragment = (record, id, schema) => activeFragmentIds(record, schema).includes(id);
+
+export const customFragments = (record, schema) => activeFragmentIds(record, schema).map(getFragment).filter(Boolean);
+
+// Wiersze danych fragmentu: sekcja to jeden "wiersz", podtabela — wiele.
+export function fragmentRows(record, fragment) {
+  const data = record.chunkData[fragment.id];
+  if (fragment.kind === 'table') return (Array.isArray(data) ? data : []).map((row) => row.values);
+  return data && !Array.isArray(data) ? [data] : [];
+}
+
+// Wartość liczbowa pola: z bazy albo z fragmentu (dla podtabeli — suma kolumny).
+export function fieldNumber(record, fieldId) {
+  if (fieldId in record.values) return Number(record.values[fieldId]) || 0;
+  return customFragments(record)
+    .filter((fr) => fr.fields.some((f) => f.id === fieldId))
+    .flatMap((fr) => fragmentRows(record, fr))
+    .reduce((acc, values) => acc + (Number(values[fieldId]) || 0), 0);
+}
+
 export const reminderChunk = (record, schema = getSchema(record.schemaId)) =>
-  (schema?.chunks.reminders ? record.chunkData.reminders : null);
+  (schema && hasFragment(record, 'reminders', schema) ? record.chunkData.reminders || null : null);
+
+// Usuwa definicję fragmentu, odpina go od baz i wpisów, kasuje jego dane. Zwraca "cofnij".
+export function removeFragment(id) {
+  const restore = [take('fragments', (f) => f.id === id)];
+  for (const s of state.schemas) {
+    const index = s.fragments.indexOf(id);
+    if (index < 0) continue;
+    s.fragments = s.fragments.filter((x) => x !== id);
+    restore.push(() => { const now = getSchema(s.id); if (now && !now.fragments.includes(id)) now.fragments.splice(index, 0, id); });
+  }
+  for (const r of state.records) {
+    const plugged = r.fragments?.includes(id);
+    const data = r.chunkData[id];
+    if (!plugged && data === undefined) continue;
+    r.fragments = (r.fragments || []).filter((x) => x !== id);
+    delete r.chunkData[id];
+    restore.push(() => {
+      const now = getRecord(r.id);
+      if (!now) return;
+      if (plugged && !now.fragments.includes(id)) now.fragments.push(id);
+      if (data !== undefined) now.chunkData[id] = data;
+    });
+  }
+  return () => restore.forEach((fn) => fn());
+}
 
 export function recordDate(record, schema) {
   const rem = reminderChunk(record, schema);
   if (rem?.dueAt) return rem.dueAt.slice(0, 10);
   const f = schema.fields.find((x) => x.type === 'date');
-  return f ? (record.values[f.id] || '') : '';
+  if (f) return record.values[f.id] || '';
+  // Baza bez własnej daty: bierzemy datę z sekcji (np. "Zapłacić do").
+  for (const fr of customFragments(record, schema).filter((x) => x.kind === 'section')) {
+    const date = fr.fields.find((x) => x.type === 'date');
+    if (date && record.chunkData[fr.id]?.[date.id]) return record.chunkData[fr.id][date.id];
+  }
+  return '';
 }
 
 export function applyFormulas(schema, values) {
@@ -77,7 +138,9 @@ export function datedItems() {
     .map((r) => ({ kind: 'reminder', id: r.id, title: r.title, sub: t('common.reminder'), icon: 'notifications', color: '#ef4444', date: r.dueAt.slice(0, 10) }));
   for (const r of state.records) {
     const s = getSchema(r.schemaId);
-    if (!s?.chunks.calendar || reminderChunk(r, s)?.done) continue;
+    if (!s || reminderChunk(r, s)?.done) continue;
+    // Przypomnienie dołączone do pojedynczego wpisu też trafia do kalendarza.
+    if (!hasFragment(r, 'calendar', s) && !(r.fragments?.includes('reminders') && reminderChunk(r, s))) continue;
     const date = recordDate(r, s);
     if (date) items.push({ kind: 'record', id: r.id, title: recordTitle(r, s), sub: label(s), icon: s.icon, color: s.color, date });
   }
@@ -161,6 +224,8 @@ export function searchItems(query) {
       label(schema),
       ...schema.fields.map((f) => fieldTypes.get(f.type)?.format(f, r.values[f.id]) ?? ''),
       ...(r.chunkData.checklist || []).map((i) => i.text),
+      ...customFragments(r, schema).flatMap((fr) => [label(fr), ...fragmentRows(r, fr)
+        .flatMap((values) => fr.fields.map((f) => fieldTypes.get(f.type)?.format(f, values[f.id]) ?? ''))]),
       ...reminderTexts(r.chunkData.reminders)
     ]);
   }).map((r) => findAny(r.id));
@@ -185,7 +250,7 @@ export function checklistStats(items = []) {
 }
 
 export const sumField = (records, fieldId) =>
-  Math.round(records.reduce((acc, r) => acc + (Number(r.values[fieldId]) || 0), 0) * 100) / 100;
+  Math.round(records.reduce((acc, r) => acc + fieldNumber(r, fieldId), 0) * 100) / 100;
 
 // Koszty i zarobki w bieżącym miesiącu (wg ustawienia "summary" w bazie).
 export function monthSummary() {

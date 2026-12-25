@@ -6,7 +6,7 @@ import { checklistStats } from '../model.js';
 import { formatMoney, formatNumber } from '../fields/index.js';
 import { icon } from '../ui/icons.js';
 
-export function checklistPanel(draft) {
+export function checklistPanel(draft, config = {}) {
   const items = draft.data.chunkData.checklist;
   const stats = checklistStats(items);
   const active = items.filter((i) => !i.done);
@@ -39,8 +39,8 @@ export function checklistPanel(draft) {
     </div>
     <div class="cl-add-row">
       ${input('clText', 'cl.item', 'text')}
-      ${input('clQty', 'cl.qty', 'number')}
-      ${input('clPrice', 'cl.price', 'number')}
+      ${config.qty === false ? '' : input('clQty', 'cl.qty', 'number')}
+      ${config.price === false ? '' : input('clPrice', 'cl.price', 'number')}
       <button type="button" class="btn-add" data-action="cl.add" aria-label="${t('common.add')}">${icon('add')}</button>
     </div>
     ${active.map(row)}

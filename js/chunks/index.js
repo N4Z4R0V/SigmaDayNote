@@ -3,7 +3,8 @@
 // 'chunk.<id>.name' i 'chunk.<id>.desc'. Kreator baz pokaże go automatycznie.
 //
 // init(schema, prefillDate) - początkowe dane chunka w record.chunkData[id]
-// panel(draft)              - HTML sekcji w formularzu wpisu
+// panel(draft, config)      - HTML sekcji w formularzu wpisu
+// options                   - części, które można ukryć w ustawieniach bazy
 // badges(record, schema)    - plakietki na karcie wpisu
 
 import { createRegistry } from '../core/registry.js';
@@ -21,8 +22,9 @@ export const chunks = createRegistry();
 chunks.register({
   id: 'checklist',
   icon: 'check_box',
+  options: ['qty', 'price'],
   init: () => [],
-  panel: (draft) => checklistPanel(draft),
+  panel: (draft, config) => checklistPanel(draft, config),
   badges: (record) => {
     const s = checklistStats(record.chunkData.checklist);
     return html`<span class="mini-badge chk">${icon('check_box')} ${s.done}/${s.total}</span>
@@ -33,11 +35,12 @@ chunks.register({
 chunks.register({
   id: 'reminders',
   icon: 'notifications',
+  options: ['priority', 'repeat', 'signal', 'subtasks', 'notes'],
   init: (schema, prefillDate) => ({
     done: false, priority: 'P3', dueAt: `${prefillDate || todayISO()}T12:00`, remindAt: '', repeat: 'none',
     subtasks: [], quickNotes: [], ...schema.reminderDefaults
   }),
-  panel: (draft) => reminderPanel(draft.data.chunkData.reminders)
+  panel: (draft, config) => reminderPanel(draft.data.chunkData.reminders, config)
 });
 
 // Chunk kalendarza nie ma własnego panelu: datedItems() w model.js

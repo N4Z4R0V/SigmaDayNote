@@ -31,6 +31,10 @@
   button:disabled { @apply cursor-default opacity-40; }
   input[type="checkbox"] { @apply size-[17px] accent-accent; }
   [hidden] { display: none !important; }
+  /* Zachowanie jak w aplikacji na telefonie. */
+  html { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain; }
+  button, label, select { touch-action: manipulation; }
+  input[type="radio"] { @apply size-[18px] accent-accent; }
 }
 
 @layer components {
@@ -49,7 +53,7 @@
   .title-main { @apply text-2xl font-extrabold tracking-tight; }
   .header-actions, .row { @apply flex flex-wrap items-center gap-1.5; }
   .row.between { @apply justify-between; }
-  .icon-pill-btn { @apply inline-flex items-center justify-center gap-1 rounded-[10px] border border-line bg-surface px-2.5 py-1.5 text-xs text-muted hover:border-accent hover:text-ink; }
+  .icon-pill-btn { @apply min-h-9 min-w-9 inline-flex items-center justify-center gap-1 rounded-[10px] border border-line bg-surface px-2.5 py-1.5 text-xs text-muted hover:border-accent hover:text-ink; }
   .icon-pill-btn.accent { @apply border-accent text-accent; }
   .icon-pill-btn.danger { @apply text-danger; }
   .icon-pill-btn.full { @apply flex w-full py-2.5; }
@@ -65,7 +69,7 @@
   .sum-right { @apply border-l border-line pl-3 text-right text-xs whitespace-nowrap; }
   .backup-banner { @apply flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-accent/50 bg-accent/10 px-3.5 py-3 text-[13px]; }
   .filters { @apply flex gap-2 overflow-x-auto [scrollbar-width:none]; }
-  .pill { @apply inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium whitespace-nowrap; }
+  .pill { @apply min-h-9 inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium whitespace-nowrap; }
   .pill.active { @apply border-white bg-white font-bold text-app; }
   .content { @apply flex flex-col gap-2.5 px-4; }
   .content.px-0 { @apply px-0; }
@@ -124,7 +128,7 @@
   /* Okna modalne */
   .modal-backdrop { @apply fixed inset-0 z-[100] hidden items-end justify-center bg-black/75; }
   .modal-backdrop.open { @apply flex; }
-  .modal-sheet { @apply max-h-[92vh] w-full max-w-[520px] overflow-y-auto rounded-t-3xl border border-line bg-sheet p-5; }
+  .modal-sheet { @apply max-h-[94dvh] w-full max-w-[520px] overflow-y-auto overscroll-contain rounded-t-3xl border border-line bg-sheet p-5; }
   .modal-title { @apply mb-1 flex items-center gap-2 text-lg font-bold; }
   .modal-sub { @apply mb-3.5 text-xs text-muted; }
   .action-grid { @apply mb-3.5 grid grid-cols-2 gap-2.5; }
@@ -137,7 +141,7 @@
   .form-group { @apply mb-3; }
   .form-label { @apply mb-1 block text-xs text-muted; }
   .form-label.warm { @apply text-amber-200; }
-  .form-input, .form-select, .form-textarea { @apply w-full min-w-0 rounded-xl border border-line bg-app px-3 py-2.5 text-sm text-ink outline-none focus:border-accent; }
+  .form-input, .form-select, .form-textarea { @apply w-full min-w-0 rounded-xl border border-line bg-app px-3 py-2.5 text-base sm:text-sm text-ink outline-none focus:border-accent; }
   .form-textarea { @apply min-h-[75px] resize-y; }
   .check-line { @apply flex cursor-pointer items-center gap-2 text-sm; }
   .grid-2 { @apply grid grid-cols-2 gap-2; }
@@ -161,7 +165,9 @@
   .note-date { @apply mt-0.5 text-[10px] text-muted; }
 
   /* Checklista */
-  .cl-add-row { @apply mb-2.5 grid grid-cols-[minmax(0,1fr)_58px_70px_auto] gap-1.5; }
+  .cl-add-row { @apply mb-2.5 flex gap-1.5; }
+  .cl-add-row .form-input:first-child { @apply flex-1; }
+  .cl-add-row .form-input:not(:first-child) { @apply w-16 shrink-0; }
   .cl-add-row .form-input { @apply p-2 text-[13px]; }
   .cl-item { @apply mb-1.5 flex cursor-pointer items-center gap-2.5 rounded-[11px] border border-line bg-app px-2.5 py-2; }
   .cl-item.checked { @apply bg-[#12141a] opacity-50; }
@@ -188,7 +194,24 @@
   .btn-danger { @apply bg-danger/15 text-danger; }
   .btn-add { @apply flex items-center justify-center rounded-[10px] bg-accent px-3 text-lg font-extrabold text-black; }
   .btn-add.red { @apply bg-danger text-white; }
-  .mini-del { @apply flex items-center rounded-lg bg-danger/20 p-1.5 text-danger; }
+  .mini-del { @apply flex min-h-9 min-w-9 items-center justify-center rounded-lg bg-danger/20 p-1.5 text-danger; }
   .token-chip { @apply rounded-lg border border-line bg-surface-2 px-2 py-1 text-[11px] text-accent; }
+  /* Fragmenty */
+  .section-title { @apply mt-3 flex items-center gap-1.5 text-base font-bold; }
+  .chunk-box > .chunk-toggle:not(:last-child) { @apply mb-0 rounded-b-none; }
+  .chunk-options { @apply mb-2 grid grid-cols-2 gap-x-2 gap-y-1 rounded-b-xl border border-t-0 border-line bg-app px-3 py-2; }
+  .chunk-options .check-line { @apply min-h-9 text-xs; }
+  .mini-edit { @apply ml-auto flex shrink-0 items-center rounded-lg p-2 text-muted hover:text-accent; }
+  .table-row { @apply mb-2 rounded-xl border border-line bg-app p-2.5; }
+  .table-row.done { @apply opacity-60; }
+  .table-cells { @apply mt-1.5 grid grid-cols-2 gap-x-2; }
+  .unplug { @apply -mt-1.5 mb-3 flex w-full items-center justify-center gap-1 text-xs text-muted hover:text-danger; }
+
+  /* Przyciski formularza zawsze pod kciukiem */
+  .sheet-footer { @apply sticky -bottom-5 z-10 -mx-5 -mb-5 flex gap-2 border-t border-line bg-sheet px-5 pt-3 pb-[calc(12px+env(safe-area-inset-bottom))]; }
+  .sheet-footer .btn { @apply mt-0; }
+  .sheet-footer .btn-danger { @apply w-14 shrink-0; }
+  .sheet-footer + .btn { @apply mt-7; }
+
   .empty-box { @apply rounded-2xl border border-dashed border-line bg-surface px-4 py-6 text-center text-[13px] text-muted; }
 }
