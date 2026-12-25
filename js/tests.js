@@ -11,7 +11,8 @@ import { buildIcs } from './services/ics.js';
 import { csvCell } from './services/backup.js';
 import { applyFormulas, checklistStats, toggleDone, removeItem, removeSchema, searchItems, fold, activeFragmentIds, fieldNumber, allReminders, datedItems, removeFragment } from './model.js';
 import { defaultFragments } from './data/fragments.js';
-import { usedMedia } from './model.js';
+import { usedMedia, restoreDefaults } from './model.js';
+import { matchesFilter, emptyFilter } from './core/filter.js';
 import { isImageData } from './services/media.js';
 import { emptyData, forecast, stockNow, useStock, refillStock, completeCycle } from './core/forecast.js';
 import { replaceStateForTests, state } from './core/store.js';
@@ -153,6 +154,26 @@ test('cycle: done moves the next term and keeps history', [doneOil.lastDate, don
 test('dates: day before keeps the hour across DST', shiftMinutes('2027-03-29T18:00', -1440), '2027-03-28T18:00');
 test('dates: hour before crosses midnight', shiftMinutes('2027-01-01T00:30', -60), '2026-12-31T23:30');
 test('dates: distance between deadlines', minutesBetween('2027-01-01T18:00', '2027-01-04T18:00'), 4320);
+
+// Filtry
+const facts = { source: 'notes', date: '2027-03-12', priority: 'P1', done: false, links: true, photo: false, repeat: false, notify: false, checklist: false };
+const pass = (f, x = facts) => matchesFilter({ ...emptyFilter(), ...f }, x, day);
+test('filter: empty passes everything', pass({}), true);
+test('filter: period', [pass({ period: 'today' }), pass({ period: 'next3' }), pass({ period: 'overdue' }), pass({ period: 'nodate' })], [false, true, false, false]);
+test('filter: own date range', [pass({ period: 'custom', from: '2027-03-12', to: '2027-03-12' }), pass({ period: 'custom', from: '2027-03-13' })], [true, false]);
+test('filter: overdue skips done', pass({ period: 'overdue' }, { ...facts, date: '2027-03-01', done: true }), false);
+test('filter: groups combine', [pass({ sources: ['notes'], prios: ['P1'], flags: ['links'] }), pass({ sources: ['fuel'] }), pass({ flags: ['links', 'photo'] }), pass({ status: 'done' })], [true, false, false, false]);
+
+// Przywracanie domyślnych
+replaceStateForTests({ version: 5, settings: {}, records: [{ id: 'x', schemaId: 'notes', values: { title: 'keep' } }], reminders: [],
+  schemas: [{ id: 'notes', name: 'Changed', fields: [], fragments: ['mine'] }, { id: 'own', name: 'Own', fields: [] }],
+  fragments: [{ id: 'mine', kind: 'section', name: 'Mine', fields: [] }] });
+const undoDefaults = restoreDefaults();
+const notes = state.schemas.find((s) => s.id === 'notes');
+test('defaults: built-in is reset, own stays, deleted come back', [notes.name, notes.fragments, state.schemas.length, state.fragments.some((f) => f.id === 'mine'), state.records.length],
+  [undefined, ['mine'], defaultSchemas().length + 1, true, 1]);
+undoDefaults();
+test('defaults: undo', [state.schemas.length, state.schemas[0].name], [2, 'Changed']);
 
 const failed = results.filter((r) => !r.ok).length;
 document.getElementById('out').textContent = `${results.length - failed} passed, ${failed} failed\n\n${results.map((r) => r.line).join('\n')}`;

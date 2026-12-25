@@ -5,27 +5,16 @@ import { html } from '../core/dom.js';
 import { t } from '../core/i18n.js';
 import { commit } from '../core/store.js';
 import { todayISO, diffDays, formatDate, formatDateTime } from '../core/dates.js';
-import { formatMoney } from '../fields/index.js';
-import { allReminders, monthSummary, toggleDone, alerts, getRecord, getFragment, recordTitle } from '../model.js';
+import { allReminders, toggleDone, alerts, getRecord, getFragment, recordTitle } from '../model.js';
 import { label } from '../core/i18n.js';
 import { useStock, completeCycle } from '../core/forecast.js';
 import { statusText } from '../chunks/forecast.js';
 import { openReminder } from '../ui/editor.js';
 import { toast } from '../ui/toast.js';
-import { rerender } from '../ui/app.js';
+import { filterBar, matcher, isFiltering } from '../ui/filters.js';
 import { icon } from '../ui/icons.js';
 import { backupDue, snoozeBackup, BACKUP_DAYS } from '../services/reminder-backup.js';
 import { exportBackup } from '../services/backup.js';
-
-const FILTERS = [
-  { id: 'all', match: () => true },
-  { id: 'today', match: (x) => x.rem.dueAt?.slice(0, 10) === todayISO() },
-  { id: 'soon', match: (x) => { if (!x.rem.dueAt) return false; const d = diffDays(x.rem.dueAt); return d >= 0 && d <= 3; } },
-  { id: 'p1', icon: 'local_fire_department', match: (x) => x.rem.priority === 'P1' },
-  { id: 'standalone', icon: 'notifications', match: (x) => x.kind === 'reminder' },
-  { id: 'linked', icon: 'link', match: (x) => x.links.length > 0 }
-];
-let filter = 'all';
 
 function dueLabel(dueAt) {
   const diff = diffDays(dueAt);
@@ -37,7 +26,7 @@ function dueLabel(dueAt) {
   return html`${icon('hourglass_empty')} ${text}`;
 }
 
-function card(x) {
+export function reminderCard(x) {
   const r = x.rem;
   const subDone = (r.subtasks || []).filter((s) => s.done).length;
   return html`<div class="card ${r.done ? 'done' : ''}" data-action="item.open" data-id="${x.id}">
@@ -79,15 +68,6 @@ export const remindersView = {
   icon: 'checklist',
   titleKey: 'nav.reminders',
   render() {
-    const all = allReminders();
-    const pending = all.filter((x) => !x.rem.done);
-    // Pilne na dziś: termin dzisiaj lub już minął.
-    const urgent = pending.filter((x) => x.rem.dueAt && diffDays(x.rem.dueAt) <= 0).length;
-    const money = monthSummary();
-    const sortKey = (x) => `${x.rem.done ? 1 : 0}|${x.rem.priority || 'P3'}|${x.rem.dueAt || '9999'}`;
-    const attention = filter === 'all' ? alerts() : [];
-    const feed = all.filter(FILTERS.find((f) => f.id === filter).match).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
-
     return html`<div class="content">
       ${backupDue() ? html`<div class="backup-banner">
         <span class="inline-item">${icon('save')} ${t('backup.due', { count: BACKUP_DAYS })}</span>
@@ -96,32 +76,24 @@ export const remindersView = {
           <button type="button" class="icon-pill-btn" data-action="backup.later">${t('backup.later')}</button>
         </span>
       </div>` : ''}
-      <div class="summary-card">
-        <div class="sum-left">
-          <div class="sum-badge ${urgent ? 'urgent' : ''}">${pending.length}</div>
-          <div>
-            <div class="sum-title">${urgent ? t('summary.urgent', { count: urgent }) : t('summary.active')}</div>
-            <div class="sum-sub">${t('summary.thisMonth')}</div>
-          </div>
-        </div>
-        <div class="sum-right">
-          <div>${t('summary.expense')}: <b>${formatMoney(money.expense)}</b></div>
-          <div>${t('summary.income')}: <b>${formatMoney(money.income)}</b></div>
-        </div>
-      </div>
-      <div class="filters">
-        ${FILTERS.map((f) => html`<button type="button" class="pill ${filter === f.id ? 'active' : ''}" data-action="filter.set" data-id="${f.id}">${f.icon ? icon(f.icon) : ''} ${t(`filter.${f.id}`)}</button>`)}
-      </div>
+      ${filterBar('reminders', feed)}
       <button type="button" class="icon-pill-btn accent full" data-action="rem.new">${icon('add')} ${t('rem.newTitle')}</button>
-      ${attention.length ? html`<h2 class="section-title">${icon('error')} ${t('forecast.attention')}</h2>
-        ${attention.map(alertCard)}
-        <h2 class="section-title">${icon('checklist')} ${t('nav.reminders')}</h2>` : ''}
-      ${feed.length ? feed.map(card) : html`<div class="empty-box">${t('rem.empty')}</div>`}
+      <div class="content px-0" id="feed">${feed()}</div>
     </div>`;
   }
 };
 
-on('filter.set', (el) => { filter = el.dataset.id; rerender(); });
+function feed() {
+  const match = matcher('reminders');
+  const sortKey = (x) => `${x.rem.done ? 1 : 0}|${x.rem.priority || 'P3'}|${x.rem.dueAt || '9999'}`;
+  const attention = isFiltering('reminders') ? [] : alerts();
+  const list = allReminders().filter((x) => match(x.id)).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
+  return html`${attention.length ? html`<h2 class="section-title">${icon('error')} ${t('forecast.attention')}</h2>
+      ${attention.map(alertCard)}
+      <h2 class="section-title">${icon('checklist')} ${t('nav.reminders')}</h2>` : ''}
+    ${list.length ? list.map(reminderCard) : html`<div class="empty-box">${t(isFiltering('reminders') ? 'filter.nothing' : 'rem.empty')}</div>`}`;
+}
+
 on('rem.new', () => openReminder());
 on('rem.toggle', (el) => {
   const item = allReminders().find((x) => x.id === el.dataset.id);

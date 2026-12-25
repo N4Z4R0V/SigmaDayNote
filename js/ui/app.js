@@ -42,7 +42,6 @@ export function rerender() {
       <h1 class="title-main">${view.title ? view.title() : t(view.titleKey)}</h1>
     </div>
     <div class="header-actions">
-      <button type="button" class="icon-pill-btn" data-action="app.go" data-view="search" title="${t('search.title')}" aria-label="${t('search.title')}">${icon('search')}</button>
       <button type="button" class="icon-pill-btn max-sm:hidden" data-action="app.wide" title="${t('app.wide')}" aria-label="${t('app.wide')}">${icon('desktop_windows')}</button>
       <button type="button" class="icon-pill-btn" data-action="app.go" data-view="settings" title="${t('settings.title')}" aria-label="${t('settings.title')}">${icon('settings')}</button>
     </div>`;

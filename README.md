@@ -42,3 +42,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how to extend it.
 ## Limits
 
 Notifications fire only while the app is open. For a reliable alarm, export the reminder as `.ics` to your phone calendar.
+
+## Sync
+
+Entries, filters and backups work offline. Google Drive sync needs a one-time OAuth client ID: see [docs/GOOGLE-DRIVE.md](docs/GOOGLE-DRIVE.md) (Polish). Custom databases and fragments live under Settings, "Databases and fragments".

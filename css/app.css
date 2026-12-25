@@ -64,14 +64,10 @@
   .icon-pill-btn.full { @apply flex w-full py-2.5; }
   .header-actions .icon { @apply size-[18px]; }
 
-  /* Podsumowanie i filtry */
-  .summary-card { @apply my-0.5 flex items-center justify-between gap-3 rounded-2xl border border-line bg-surface px-4 py-3; }
-  .sum-left { @apply flex items-center gap-3; }
-  .sum-badge { @apply min-w-8 text-center text-[28px] font-extrabold text-ok; }
-  .sum-badge.urgent { @apply text-danger; }
-  .sum-title { @apply text-sm font-semibold; }
-  .sum-sub { @apply mt-0.5 text-xs text-muted; }
-  .sum-right { @apply border-l border-line pl-3 text-right text-xs whitespace-nowrap; }
+  /* Filtry */
+  .filter-bar { @apply flex items-stretch gap-2; }
+  .filter-bar .form-input { @apply flex-1; }
+  .filter-bar .icon-pill-btn { @apply shrink-0 px-3; }
   .backup-banner { @apply flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-accent/50 bg-accent/10 px-3.5 py-3 text-[13px]; }
   .filters { @apply flex flex-wrap gap-2; }
   .pill { @apply min-h-9 inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium whitespace-nowrap; }
@@ -261,6 +257,18 @@
      a pola obok siebie równają do dołu, gdy etykieta ma dwie linie. */
   .form-input + .row, .form-select + .row, .select-btn + .row, .hint + .icon-pill-btn { @apply mt-2; }
   .grid-2, .table-cells { @apply items-end; }
+
+  /* Własny kalendarz */
+  .dp-head { @apply mb-2 flex flex-wrap items-center justify-between gap-2 text-sm; }
+  .dp-month { @apply min-w-20 text-center; }
+  .dp-grid { @apply grid grid-cols-7 gap-1; }
+  .dp-grid .cal-day { @apply aspect-auto h-10; }
+  .dp-time { @apply mt-3 flex items-center justify-center gap-2; }
+  .dp-spin { @apply flex items-center gap-1; }
+  .dp-num { @apply w-12 px-1 text-center; }
+  .dp-quick { @apply mt-2 justify-center; }
+  .dp-actions { @apply mt-3 grid grid-cols-3 gap-2; }
+  .dp-actions .btn { @apply mt-0; }
 
   .empty-box { @apply rounded-2xl border border-dashed border-line bg-surface px-4 py-6 text-center text-[13px] text-muted; }
 }

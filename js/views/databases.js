@@ -3,7 +3,10 @@
 import { on } from '../core/actions.js';
 import { html } from '../core/dom.js';
 import { t, label } from '../core/i18n.js';
-import { state } from '../core/store.js';
+import { state, commit } from '../core/store.js';
+import { ask } from '../ui/picker.js';
+import { toast } from '../ui/toast.js';
+import { restoreDefaults } from '../model.js';
 import { formatDate } from '../core/dates.js';
 import { fieldTypes } from '../fields/index.js';
 import { chunks } from '../chunks/index.js';
@@ -47,10 +50,11 @@ function list() {
         <span class="big-icon">${icon('add')}</span><b>${t('fragment.newTitle')}</b>
       </button>
     </div>
+    <button type="button" class="icon-pill-btn full mt-4" data-action="db.defaults">${icon('restart_alt')} ${t('db.defaults')}</button>
   </div>`;
 }
 
-function recordCard(record, schema) {
+export function recordCard(record, schema) {
   const rem = reminderChunk(record, schema);
   const previews = [];
   const formulas = [];
@@ -111,6 +115,7 @@ export const databasesView = {
   id: 'databases',
   icon: 'folder_copy',
   titleKey: 'nav.databases',
+  inNav: false, // dla budujących aplikację — wejście z Ustawień
   title: () => {
     const s = activeId && getSchema(activeId);
     return s ? html`${icon(s.icon)} ${label(s)}` : t('db.title');
@@ -133,4 +138,10 @@ export const databasesView = {
 on('db.open', (el) => { activeId = el.dataset.id; rerender(); });
 on('db.close', () => { activeId = null; rerender(); });
 on('db.add', (el) => openRecord(el.dataset.id));
+on('db.defaults', async () => {
+  if (!(await ask(t('confirm.defaults')))) return;
+  const restore = restoreDefaults();
+  commit();
+  toast(t('db.defaultsDone'), { onUndo: () => { restore(); commit(); } });
+});
 on('db.csv', (el) => exportCsv(el.dataset.id));

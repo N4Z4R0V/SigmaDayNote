@@ -4,10 +4,11 @@ import { startActions } from './core/actions.js';
 import { load, subscribe, onStorageError, onBeforeSave, commit } from './core/store.js';
 import { watchImages, cleanMedia } from './services/media.js';
 import { startPicker } from './ui/picker.js';
+import { startDatePicker } from './ui/datepicker.js';
 import { usedMedia } from './model.js';
 import { trackBackupAge } from './services/reminder-backup.js';
 import { loadStyles } from './ui/styles.js';
-import { searchView } from './views/search.js';
+import { entriesView } from './views/entries.js';
 import { todayISO } from './core/dates.js';
 import { t } from './core/i18n.js';
 import { views, rerender, startNavigation } from './ui/app.js';
@@ -21,9 +22,10 @@ import { databasesView } from './views/databases.js';
 import { calendarView } from './views/calendar.js';
 import { settingsView } from './views/settings.js';
 import { startNotifications } from './services/notifications.js';
+import { startDriveSync } from './services/drive.js';
 
 // Kolejność rejestracji = kolejność zakładek w dolnym pasku.
-[remindersView, eventsView, databasesView, calendarView, searchView, settingsView].forEach((v) => views.register(v));
+[remindersView, eventsView, entriesView, calendarView, databasesView, settingsView].forEach((v) => views.register(v));
 
 async function main() {
   await loadStyles().catch(console.error);
@@ -42,10 +44,12 @@ async function main() {
   if (trackBackupAge()) commit();
   rerender();
   startPicker();
+  startDatePicker();
   startNavigation();
   watchImages();
   cleanMedia(usedMedia()).catch(console.error);
   startNotifications();
+  startDriveSync();
 
   // Po północy odświeżamy "dziś".
   let day = todayISO();

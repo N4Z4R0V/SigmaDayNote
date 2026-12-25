@@ -13,6 +13,13 @@ let target = null;
 
 export const pickerDepth = () => (target ? 1 : 0);
 
+// Dowolne okienko nad aplikacją (np. kalendarz). Wywołane ponownie tylko je przerysowuje.
+export function showSheet(content, title) {
+  target ||= {};
+  overlay.innerHTML = html`<div class="picker-box" role="dialog" aria-label="${title}">${content}</div>`;
+  overlay.hidden = false;
+}
+
 export function closePicker() {
   if (!target) return false;
   finish(false);

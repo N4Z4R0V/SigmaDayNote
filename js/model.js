@@ -6,6 +6,8 @@ import { evaluate } from './core/formula.js';
 import { forecast, FORECAST_KINDS } from './core/forecast.js';
 import { todayISO, shiftDate, parseDate, formatDate } from './core/dates.js';
 import { fieldTypes } from './fields/index.js';
+import { defaultSchemas } from './data/templates.js';
+import { defaultFragments } from './data/fragments.js';
 
 export const uid = () => `id_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 export const clone = (v) => JSON.parse(JSON.stringify(v));
@@ -158,13 +160,13 @@ export const alerts = () => forecasts().filter((x) => x.status.level !== 'ok')
   .sort((a, b) => (a.status.date || '0').localeCompare(b.status.date || '0'));
 
 // Wszystko, co ma datę — dla Wydarzeń i Kalendarza.
-export function datedItems() {
+export function datedItems({ done = false } = {}) {
   const items = state.reminders
-    .filter((r) => r.dueAt && !r.done)
+    .filter((r) => r.dueAt && (done || !r.done))
     .map((r) => ({ kind: 'reminder', id: r.id, title: r.title, sub: t('common.reminder'), icon: 'notifications', color: '#ef4444', date: r.dueAt.slice(0, 10) }));
   for (const r of state.records) {
     const s = getSchema(r.schemaId);
-    if (!s || reminderChunk(r, s)?.done) continue;
+    if (!s || (!done && reminderChunk(r, s)?.done)) continue;
     // Przypomnienie dołączone do pojedynczego wpisu też trafia do kalendarza.
     if (!hasFragment(r, 'calendar', s) && !(r.fragments?.includes('reminders') && reminderChunk(r, s))) continue;
     const date = recordDate(r, s);
@@ -260,6 +262,53 @@ export function searchItems(query) {
     ]);
   }).map((r) => findAny(r.id));
   return [...reminders, ...records];
+}
+
+// ---------- Dane do filtrów ----------
+
+const reminderFacts = (rem) => ({
+  priority: rem?.priority || '', done: !!rem?.done,
+  repeat: !!rem?.repeat && rem.repeat !== 'none', notify: !!rem?.remindAt
+});
+
+export function itemFacts(id) {
+  const own = getReminder(id);
+  if (own) {
+    return {
+      source: 'reminder', date: own.dueAt?.slice(0, 10) || '', ...reminderFacts(own),
+      links: own.links.length > 0, photo: false, checklist: !!own.subtasks?.length
+    };
+  }
+  const record = getRecord(id);
+  const schema = record && getSchema(record.schemaId);
+  if (!schema) return null;
+  return {
+    source: schema.id, date: recordDate(record, schema), ...reminderFacts(reminderChunk(record, schema)),
+    links: record.links.length > 0,
+    photo: Object.values(record.chunkData).some((d) => Array.isArray(d) && d.some((i) => i.media)),
+    checklist: !!record.chunkData.checklist?.length
+  };
+}
+
+// Kiedy wpis powstał — zapisane jest w jego identyfikatorze (patrz uid).
+export const createdAt = (id) => (/^id_[0-9a-z]{13}$/.test(id) ? parseInt(id.slice(3, -5), 36) : 0);
+
+// ---------- Domyślne bazy i fragmenty ----------
+
+// Przywraca fabryczne definicje. Własne bazy, fragmenty i wszystkie wpisy zostają.
+// Zwraca "cofnij".
+export function restoreDefaults() {
+  const before = { schemas: clone(state.schemas), fragments: clone(state.fragments) };
+  const merge = (own, defaults, build) => {
+    const result = own.map((x) => {
+      const def = defaults.find((d) => d.id === x.id);
+      return def ? build(def, x) : x;
+    });
+    return [...result, ...defaults.filter((d) => !own.some((x) => x.id === d.id)).map((d) => build(d))];
+  };
+  state.schemas = merge(state.schemas, defaultSchemas(), (def, old) => ({ ...def, fragments: old?.fragments || [], chunkConfig: {} }));
+  state.fragments = merge(state.fragments, defaultFragments(), (def) => def);
+  return () => Object.assign(state, before);
 }
 
 export function checklistStats(items = []) {

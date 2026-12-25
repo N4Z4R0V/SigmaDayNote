@@ -1,6 +1,6 @@
 // Kopia zapasowa JSON i eksport bazy do CSV.
 
-import { state, commit } from '../core/store.js';
+import { state, commit, replaceState } from '../core/store.js';
 import { markBackedUp } from './reminder-backup.js';
 import { normalize } from '../core/migrations.js';
 import { label } from '../core/i18n.js';
@@ -12,15 +12,42 @@ import { stockNow, forecast } from '../core/forecast.js';
 import { download } from './download.js';
 
 // Kopia zawiera dane i obrazy (pole "media").
-export async function exportBackup() {
+export async function buildBackup() {
   const media = {};
   for (const id of usedMedia()) {
     const data = await getMedia(id);
     if (data) media[id] = data;
   }
+  return JSON.stringify({ ...state, media }, null, 2);
+}
+
+export function backedUp() {
   markBackedUp();
   commit();
-  download(`sigmadaynote-${todayISO()}.json`, JSON.stringify({ ...state, media }, null, 2), 'application/json');
+}
+
+export async function exportBackup() {
+  const text = await buildBackup();
+  backedUp();
+  download(`sigmadaynote-${todayISO()}.json`, text, 'application/json');
+}
+
+// Udostępnienie kopii (np. "Zapisz na Dysku"). Przeglądarki nie pozwalają
+// udostępniać plików .json, dlatego kopia ma rozszerzenie .txt.
+export const canShareBackup = () => !!navigator.canShare?.({ files: [new File(['x'], 'x.txt', { type: 'text/plain' })] });
+
+export async function shareBackup() {
+  const file = new File([await buildBackup()], `sigmadaynote-${todayISO()}.txt`, { type: 'text/plain' });
+  await navigator.share({ files: [file] });
+  backedUp();
+}
+
+// Zastępuje wszystkie dane zawartością kopii (wynik readBackup).
+export async function applyBackup({ data, media }) {
+  await restoreMedia(media);
+  state.settings = data.settings;
+  markBackedUp(); // właśnie wczytana kopia istnieje w pliku
+  await replaceState(data);
 }
 
 export async function readBackup(file) {
