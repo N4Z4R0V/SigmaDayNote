@@ -9,7 +9,10 @@ import { normalize } from './core/migrations.js';
 import { defaultSchemas } from './data/templates.js';
 import { buildIcs } from './services/ics.js';
 import { csvCell } from './services/backup.js';
-import { applyFormulas, checklistStats, toggleDone } from './model.js';
+import { applyFormulas, checklistStats, toggleDone, removeItem, removeSchema, searchItems, fold } from './model.js';
+import { replaceStateForTests, state } from './core/store.js';
+import { hasIcon } from './ui/icons.js';
+import { chunks } from './chunks/index.js';
 
 const results = [];
 const test = (name, actual, expected) => {
@@ -67,6 +70,33 @@ setLang('pl');
 test('i18n: Polish plurals', [t('db.count', { count: 1 }), t('db.count', { count: 3 }), t('db.count', { count: 5 })], ['1 wpis', '3 wpisy', '5 wpisów']);
 setLang('uk');
 test('i18n: Ukrainian plurals', [t('db.count', { count: 21 }), t('db.count', { count: 22 })], ['21 запис', '22 записи']);
+
+setLang('en');
+const old = normalize({ version: 1, schemas: [{ id: 's', icon: '⛽', fields: [] }, { id: 'u', icon: '?', fields: [] }], records: [], reminders: [] });
+test('migration: emoji icons become Material names', [old.version, old.schemas[0].icon, old.schemas[1].icon], [2, 'local_gas_station', 'inventory_2']);
+test('icons: templates and chunks exist', [...defaultSchemas(), ...chunks.all()].map((x) => x.icon).filter((n) => !hasIcon(n)), []);
+
+// Stan tylko w pamięci — nic nie jest zapisywane.
+replaceStateForTests({
+  version: 2, schemas: defaultSchemas(), reminders: [{ id: 'm', title: 'Żółw — karma', links: ['r2'] }],
+  records: [
+    { id: 'r1', schemaId: 'notes', values: { title: 'Alpha' } },
+    { id: 'r2', schemaId: 'shopping', values: { title: 'Weekend' }, chunkData: { checklist: [{ text: 'Rye bread' }] } },
+    { id: 'r3', schemaId: 'notes', values: { title: 'Omega' }, links: ['r2'] }
+  ]
+});
+const ids = (q) => searchItems(q).map((x) => x.id);
+test('search: checklist text and database name', [ids('bread'), ids('shopping rye'), ids('rye omega')], [['r2'], ['r2'], []]);
+test('search: ignores case and Polish accents', [ids('zolw KARMA'), fold('Ї й')], [['m'], 'ї й']);
+const snap = () => [state.records.map((r) => r.id), state.reminders.map((r) => r.links), state.records.at(-1).links, state.schemas.length];
+const before = snap();
+const undoItem = removeItem('r2');
+test('delete: removes item and links to it', snap(), [['r1', 'r3'], [[]], [], 5]);
+undoItem();
+test('undo: item returns to its place with links', snap(), before);
+const undoDb = removeSchema('notes');
+undoDb();
+test('undo: database returns with entries', snap(), before);
 
 const failed = results.filter((r) => !r.ok).length;
 document.getElementById('out').textContent = `${results.length - failed} passed, ${failed} failed\n\n${results.map((r) => r.line).join('\n')}`;

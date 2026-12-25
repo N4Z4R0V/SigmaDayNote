@@ -7,12 +7,13 @@ import { state, commit } from '../core/store.js';
 import { evaluate, toDisplay, fromDisplay } from '../core/formula.js';
 import { fieldTypes } from '../fields/index.js';
 import { chunks } from '../chunks/index.js';
-import { uid, clone, getSchema, applyFormulas } from '../model.js';
+import { uid, clone, getSchema, applyFormulas, removeSchema } from '../model.js';
+import { icon } from './icons.js';
 import { openModal, refresh, closeModal } from './modal.js';
 import { toast } from './toast.js';
 import { closeDatabase } from '../views/databases.js';
 
-const ICONS = ['📦', '🛒', '⛽', '🚗', '💊', '💼', '📝', '👥', '💳', '🏠', '✈️', '🐾'];
+const ICONS = ['inventory_2', 'shopping_cart', 'local_gas_station', 'directions_car', 'medication', 'work', 'description', 'group', 'credit_card', 'home', 'flight', 'pets'];
 const COLORS = ['#f59e0b', '#ef4444', '#10b981', '#3b82f6', '#8b5cf6', '#f97316'];
 
 let draft = null;
@@ -20,7 +21,7 @@ let snapshot = '';
 
 export function openBuilder(id = null) {
   draft = id ? clone(getSchema(id)) : {
-    id: null, name: '', icon: '📦', color: COLORS[0],
+    id: null, name: '', icon: 'inventory_2', color: COLORS[0],
     chunks: { checklist: false, reminders: false, calendar: true, links: true },
     fields: [
       { id: uid(), type: 'text', name: t('builder.defaultTitle') },
@@ -43,7 +44,7 @@ function fieldCard(f, index) {
       <select class="form-select" id="ftype_${f.id}" data-change="builder.fieldType" data-index="${index}">
         ${fieldTypes.all().map((type) => html`<option value="${type.id}" ${f.type === type.id ? 'selected' : ''}>${t(`field.${type.id}`)}</option>`)}
       </select>
-      <button type="button" class="mini-del" data-action="builder.removeField" data-index="${index}" ${index === 0 ? 'disabled' : ''} aria-label="${t('common.delete')}">✕</button>
+      <button type="button" class="mini-del" data-action="builder.removeField" data-index="${index}" ${index === 0 ? 'disabled' : ''} aria-label="${t('common.delete')}">${icon('close')}</button>
     </div>
     ${f.type === 'select' ? html`<input class="form-input" id="fopt_${f.id}" placeholder="${t('builder.options')}" value="${f.optionsText || ''}" data-input="builder.options" data-index="${index}">` : ''}
     ${f.type === 'formula' ? html`
@@ -67,23 +68,23 @@ function view() {
     </div>
     <div class="form-group">
       <span class="form-label">${t('builder.icon')}</span>
-      <div class="row">${ICONS.map((icon) => html`<button type="button" class="pill ${draft.icon === icon ? 'active' : ''}" data-action="builder.icon" data-value="${icon}">${icon}</button>`)}</div>
+      <div class="row">${ICONS.map((name) => html`<button type="button" class="pill ${draft.icon === name ? 'active' : ''}" data-action="builder.icon" data-value="${name}" aria-label="${name}">${icon(name)}</button>`)}</div>
     </div>
     <div class="form-group">
       <span class="form-label">${t('builder.color')}</span>
-      <div class="row">${COLORS.map((color) => html`<button type="button" class="pill ${draft.color === color ? 'active' : ''}" data-action="builder.color" data-value="${color}" style="color:${color}">●</button>`)}</div>
+      <div class="row">${COLORS.map((color) => html`<button type="button" class="pill ${draft.color === color ? 'active' : ''}" data-action="builder.color" data-value="${color}" style="color:${color}" aria-label="${color}">${icon('circle', 'filled')}</button>`)}</div>
     </div>
     <div class="form-group">
-      <span class="form-label warm">🧩 ${t('builder.chunks')}</span>
+      <span class="form-label warm">${icon('extension')} ${t('builder.chunks')}</span>
       ${chunks.all().map((c) => html`<label class="chunk-toggle">
-        <span><span class="name">${c.icon} ${t(`chunk.${c.id}.name`)}</span><br><span class="desc">${t(`chunk.${c.id}.desc`)}</span></span>
+        <span><span class="name">${icon(c.icon)} ${t(`chunk.${c.id}.name`)}</span><br><span class="desc">${t(`chunk.${c.id}.desc`)}</span></span>
         <input type="checkbox" ${draft.chunks[c.id] ? 'checked' : ''} data-change="builder.chunk" data-id="${c.id}">
       </label>`)}
     </div>
     <div class="form-group">
       <span class="form-label">${t('builder.fields')}</span>
       ${draft.fields.map(fieldCard)}
-      <button type="button" class="icon-pill-btn block" data-action="builder.addField">+ ${t('builder.addField')}</button>
+      <button type="button" class="icon-pill-btn full" data-action="builder.addField">+ ${t('builder.addField')}</button>
     </div>
     <div class="grid-2 form-group">
       <div>
@@ -186,11 +187,9 @@ on('builder.save', () => {
 on('builder.delete', () => {
   const count = state.records.filter((r) => r.schemaId === draft.id).length;
   if (!confirm(t('confirm.deleteDb', { name: label(draft), count }))) return;
-  const ids = new Set(state.records.filter((r) => r.schemaId === draft.id).map((r) => r.id));
-  state.records = state.records.filter((r) => !ids.has(r.id));
-  [...state.records, ...state.reminders].forEach((x) => { x.links = x.links.filter((l) => !ids.has(l)); });
-  state.schemas = state.schemas.filter((s) => s.id !== draft.id);
+  const restore = removeSchema(draft.id);
   closeDatabase();
   closeModal();
   commit();
+  toast(t('common.deleted'), { onUndo: () => { restore(); commit(); } });
 });

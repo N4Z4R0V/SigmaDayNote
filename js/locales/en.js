@@ -18,6 +18,22 @@ export default {
     'common.back': 'Back',
     'common.reminder': 'Reminder',
     'common.untitled': 'Untitled',
+    'common.undo': 'Undo',
+    'common.deleted': 'Deleted',
+
+    'search.title': 'Search',
+    'search.placeholder': 'Search all entries…',
+    'search.hint': 'Searches titles, fields, checklists, subtasks and notes.',
+    'search.empty': 'Nothing found',
+    'search.count': { one: '{count} result', other: '{count} results' },
+
+    'backup.due': { one: 'No backup for {count} day', other: 'No backup for over {count} days' },
+    'backup.now': 'Back up now',
+    'backup.later': 'In a week',
+    'settings.lastBackup': 'Last backup',
+    'settings.never': 'never',
+    'settings.persistOn': 'The browser will not delete this data automatically.',
+    'settings.persistOff': 'The browser may delete data when space runs low. Keep backups.',
 
     'summary.urgent': { one: '{count} urgent for today', other: '{count} urgent for today' },
     'summary.active': 'Active tasks',
@@ -29,9 +45,9 @@ export default {
     'filter.all': 'All',
     'filter.today': 'Today',
     'filter.soon': 'Within 3 days',
-    'filter.p1': '🔥 Urgent P1',
-    'filter.standalone': '🔔 Standalone',
-    'filter.linked': '📎 With links',
+    'filter.p1': 'Urgent P1',
+    'filter.standalone': 'Standalone',
+    'filter.linked': 'With links',
 
     'due.today': 'Today',
     'due.tomorrow': 'Tomorrow',
@@ -130,7 +146,7 @@ export default {
     'field.select': 'List',
     'field.textarea': 'Long text',
     'field.checkbox': 'Checkbox',
-    'field.formula': '🧮 Formula',
+    'field.formula': 'Formula',
 
     'builder.newTitle': 'New database',
     'builder.editTitle': 'Database settings',
@@ -180,7 +196,6 @@ export default {
     'notify.unsupported': 'This browser does not support notifications',
 
     'confirm.discard': 'Discard unsaved changes?',
-    'confirm.deleteItem': 'Delete this item?',
     'confirm.deleteDb': 'Delete database “{name}” and its entries ({count})?',
     'confirm.import': 'Replace all current data with the backup (entries: {records}, reminders: {reminders})?',
     'confirm.reset': 'Delete all your data and databases? Export a backup first if you need them.',

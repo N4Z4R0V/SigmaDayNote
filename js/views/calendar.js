@@ -6,13 +6,14 @@ import { t } from '../core/i18n.js';
 import { todayISO, toISODate, formatDate, parseDate } from '../core/dates.js';
 import { datedItems } from '../model.js';
 import { rerender } from '../ui/app.js';
+import { icon } from '../ui/icons.js';
 
 let selected = todayISO();
 let month = selected.slice(0, 7);
 
 export const calendarView = {
   id: 'calendar',
-  icon: '📅',
+  icon: 'calendar_month',
   titleKey: 'nav.calendar',
   render() {
     const first = parseDate(`${month}-01`);
@@ -36,9 +37,9 @@ export const calendarView = {
 
     return html`<div class="content">
       <div class="row between">
-        <button type="button" class="icon-pill-btn" data-action="cal.move" data-step="-1" aria-label="${t('cal.prev')}">◀</button>
-        <strong class="capitalize">${formatDate(`${month}-01`, { month: 'long', year: 'numeric' })}</strong>
-        <button type="button" class="icon-pill-btn" data-action="cal.move" data-step="1" aria-label="${t('cal.next')}">▶</button>
+        <button type="button" class="icon-pill-btn" data-action="cal.move" data-step="-1" aria-label="${t('cal.prev')}">${icon('chevron_left')}</button>
+        <strong class="cap-first">${formatDate(`${month}-01`, { month: 'long', year: 'numeric' })}</strong>
+        <button type="button" class="icon-pill-btn" data-action="cal.move" data-step="1" aria-label="${t('cal.next')}">${icon('chevron_right')}</button>
       </div>
       <div class="cal-grid">
         ${weekdays.map((d) => html`<div class="cal-dow">${d}</div>`)}
@@ -47,10 +48,10 @@ export const calendarView = {
       </div>
       <div class="row between">
         <span class="hint">${formatDate(selected)}</span>
-        <button type="button" class="icon-pill-btn" data-action="add.open" data-date="${selected}">+ ${t('cal.addHere')}</button>
+        <button type="button" class="icon-pill-btn" data-action="add.open" data-date="${selected}">${icon('add')} ${t('cal.addHere')}</button>
       </div>
       ${events.length ? events.map((e) => html`<div class="card" data-action="item.open" data-id="${e.id}">
-        <div class="card-icon" style="background:${e.color}22">${e.icon}</div>
+        <div class="card-icon" style="background:${e.color}22;color:${e.color}">${icon(e.icon)}</div>
         <div class="card-body"><div class="card-top"><div class="card-title">${e.title}</div><span class="card-tag">${e.sub}</span></div></div>
       </div>`) : html`<div class="empty-box">${t('cal.empty')}</div>`}
     </div>`;

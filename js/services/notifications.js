@@ -12,12 +12,12 @@ async function system(title) {
   const registration = await navigator.serviceWorker?.getRegistration();
   const options = { icon: 'icons/icon-192.png', tag: title };
   // Android wymaga powiadomień przez service workera.
-  if (registration) await registration.showNotification(`🔔 ${title}`, options);
-  else new Notification(`🔔 ${title}`, options);
+  if (registration) await registration.showNotification(title, options);
+  else new Notification(title, options);
 }
 
 const CHANNELS = [
-  (title) => toast(`🔔 ${t('common.reminder')}: ${title}`),
+  (title) => toast(`${t('common.reminder')}: ${title}`, { iconName: 'notifications' }),
   system
 ];
 

@@ -50,7 +50,7 @@ export function applyFormulas(schema, values) {
 
 export function findAny(id) {
   const rem = getReminder(id);
-  if (rem) return { kind: 'reminder', id, icon: '🔔', typeName: t('common.reminder'), title: rem.title };
+  if (rem) return { kind: 'reminder', id, icon: 'notifications', typeName: t('common.reminder'), title: rem.title };
   const rec = getRecord(id);
   const schema = rec && getSchema(rec.schemaId);
   if (!schema) return null;
@@ -60,7 +60,7 @@ export function findAny(id) {
 // Lista główna: samodzielne przypomnienia + wpisy z baz z włączonym chunkiem.
 export function allReminders() {
   const own = state.reminders.map((r) => ({
-    kind: 'reminder', id: r.id, title: r.title, tag: t('common.reminder'), icon: '🔔', rem: r, links: r.links
+    kind: 'reminder', id: r.id, title: r.title, tag: t('common.reminder'), icon: 'notifications', rem: r, links: r.links
   }));
   const fromDb = state.records.flatMap((r) => {
     const s = getSchema(r.schemaId);
@@ -74,7 +74,7 @@ export function allReminders() {
 export function datedItems() {
   const items = state.reminders
     .filter((r) => r.dueAt && !r.done)
-    .map((r) => ({ kind: 'reminder', id: r.id, title: r.title, sub: t('common.reminder'), icon: '🔔', color: '#ef4444', date: r.dueAt.slice(0, 10) }));
+    .map((r) => ({ kind: 'reminder', id: r.id, title: r.title, sub: t('common.reminder'), icon: 'notifications', color: '#ef4444', date: r.dueAt.slice(0, 10) }));
   for (const r of state.records) {
     const s = getSchema(r.schemaId);
     if (!s?.chunks.calendar || reminderChunk(r, s)?.done) continue;
@@ -99,11 +99,72 @@ export function toggleDone(rem) {
   return 'toggled';
 }
 
-// Usuwa wpis lub przypomnienie razem z linkami, które na nie wskazywały.
+// Usuwa elementy i zwraca funkcję, która wstawia je z powrotem na to samo miejsce.
+// Cofamy tylko usunięte rzeczy, więc późniejsze zmiany w innych danych zostają.
+function take(listName, match) {
+  const removed = state[listName].map((item, index) => ({ item, index })).filter((x) => match(x.item));
+  state[listName] = state[listName].filter((x) => !match(x));
+  return () => removed.forEach(({ item, index }) => {
+    if (!state[listName].some((x) => x.id === item.id)) state[listName].splice(index, 0, item);
+  });
+}
+
+function unlink(ids) {
+  const touched = [];
+  for (const x of [...state.records, ...state.reminders]) {
+    const lost = x.links.filter((l) => ids.has(l));
+    if (!lost.length) continue;
+    x.links = x.links.filter((l) => !ids.has(l));
+    touched.push({ id: x.id, lost });
+  }
+  return () => touched.forEach(({ id, lost }) => {
+    const x = getRecord(id) || getReminder(id);
+    if (x) x.links = [...new Set([...x.links, ...lost])];
+  });
+}
+
+// Usuwa wpis lub przypomnienie razem z linkami, które na nie wskazywały. Zwraca "cofnij".
 export function removeItem(id) {
-  state.records = state.records.filter((r) => r.id !== id);
-  state.reminders = state.reminders.filter((r) => r.id !== id);
-  [...state.records, ...state.reminders].forEach((x) => { x.links = x.links.filter((l) => l !== id); });
+  const restore = [take('records', (r) => r.id === id), take('reminders', (r) => r.id === id), unlink(new Set([id]))];
+  return () => restore.forEach((fn) => fn());
+}
+
+export function removeSchema(schemaId) {
+  const ids = new Set(state.records.filter((r) => r.schemaId === schemaId).map((r) => r.id));
+  const restore = [take('schemas', (s) => s.id === schemaId), take('records', (r) => ids.has(r.id)), unlink(ids)];
+  return () => restore.forEach((fn) => fn());
+}
+
+// ---------- Wyszukiwarka ----------
+
+// Małe litery i bez polskich ogonków: "zolw" znajdzie "Żółw". Cyrylica zostaje bez zmian.
+export const fold = (text) => String(text ?? '').toLowerCase().normalize('NFD')
+  .replace(/([a-z])[\u0300-\u036f]+/g, '$1').replace(/ł/g, 'l').normalize('NFC');
+
+const reminderTexts = (rem) => (rem
+  ? [...(rem.subtasks || []).map((s) => s.text), ...(rem.quickNotes || []).map((n) => n.text)]
+  : []);
+
+// Każde słowo z zapytania musi występować gdzieś we wpisie.
+export function searchItems(query) {
+  const words = fold(query).split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const found = (texts) => { const all = fold(texts.join(' \n ')); return words.every((w) => all.includes(w)); };
+
+  const reminders = state.reminders
+    .filter((r) => found([r.title, ...reminderTexts(r)]))
+    .map((r) => findAny(r.id));
+  const records = state.records.filter((r) => {
+    const schema = getSchema(r.schemaId);
+    if (!schema) return false;
+    return found([
+      label(schema),
+      ...schema.fields.map((f) => fieldTypes.get(f.type)?.format(f, r.values[f.id]) ?? ''),
+      ...(r.chunkData.checklist || []).map((i) => i.text),
+      ...reminderTexts(r.chunkData.reminders)
+    ]);
+  }).map((r) => findAny(r.id));
+  return [...reminders, ...records];
 }
 
 export function checklistStats(items = []) {

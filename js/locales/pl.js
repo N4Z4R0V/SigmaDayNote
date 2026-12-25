@@ -16,6 +16,22 @@ export default {
     'common.cancel': 'Anuluj',
     'common.back': 'Wstecz',
     'common.reminder': 'Przypomnienie',
+    'common.undo': 'Cofnij',
+    'common.deleted': 'Usunięto',
+
+    'search.title': 'Szukaj',
+    'search.placeholder': 'Szukaj we wszystkich wpisach…',
+    'search.hint': 'Przeszukuje tytuły, pola, checklisty, podzadania i notatki.',
+    'search.empty': 'Nic nie znaleziono',
+    'search.count': { one: '{count} wynik', few: '{count} wyniki', many: '{count} wyników', other: '{count} wyniku' },
+
+    'backup.due': { one: 'Brak kopii od {count} dnia', few: 'Brak kopii od ponad {count} dni', many: 'Brak kopii od ponad {count} dni', other: 'Brak kopii od ponad {count} dni' },
+    'backup.now': 'Zrób kopię',
+    'backup.later': 'Za tydzień',
+    'settings.lastBackup': 'Ostatnia kopia',
+    'settings.never': 'nigdy',
+    'settings.persistOn': 'Przeglądarka nie usunie tych danych samoczynnie.',
+    'settings.persistOff': 'Przeglądarka może usunąć dane, gdy zabraknie miejsca. Rób kopie.',
     'common.untitled': 'Bez nazwy',
 
     'summary.urgent': { one: '{count} pilna sprawa na dziś', few: '{count} pilne sprawy na dziś', many: '{count} pilnych spraw na dziś', other: '{count} pilnej sprawy na dziś' },
@@ -28,9 +44,9 @@ export default {
     'filter.all': 'Wszystko',
     'filter.today': 'Dziś',
     'filter.soon': 'Za 3 dni',
-    'filter.p1': '🔥 Pilne P1',
-    'filter.standalone': '🔔 Samodzielne',
-    'filter.linked': '📎 Z powiązaniami',
+    'filter.p1': 'Pilne P1',
+    'filter.standalone': 'Samodzielne',
+    'filter.linked': 'Z powiązaniami',
 
     'due.today': 'Dziś',
     'due.tomorrow': 'Jutro',
@@ -129,7 +145,7 @@ export default {
     'field.select': 'Lista wyboru',
     'field.textarea': 'Długi tekst',
     'field.checkbox': 'Checkbox',
-    'field.formula': '🧮 Formuła',
+    'field.formula': 'Formuła',
 
     'builder.newTitle': 'Nowa baza',
     'builder.editTitle': 'Ustawienia bazy',
@@ -179,7 +195,6 @@ export default {
     'notify.unsupported': 'Ta przeglądarka nie obsługuje powiadomień',
 
     'confirm.discard': 'Porzucić niezapisane zmiany?',
-    'confirm.deleteItem': 'Usunąć ten element?',
     'confirm.deleteDb': 'Usunąć bazę „{name}” razem z wpisami ({count})?',
     'confirm.import': 'Zastąpić wszystkie obecne dane kopią (wpisy: {records}, przypomnienia: {reminders})?',
     'confirm.reset': 'Usunąć wszystkie dane i bazy? Jeśli są potrzebne, najpierw wyeksportuj kopię.',

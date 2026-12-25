@@ -1,6 +1,7 @@
 // Kopia zapasowa JSON i eksport bazy do CSV.
 
-import { state } from '../core/store.js';
+import { state, commit } from '../core/store.js';
+import { markBackedUp } from './reminder-backup.js';
 import { normalize } from '../core/migrations.js';
 import { label } from '../core/i18n.js';
 import { todayISO } from '../core/dates.js';
@@ -9,6 +10,8 @@ import { getSchema } from '../model.js';
 import { download } from './download.js';
 
 export function exportBackup() {
+  markBackedUp();
+  commit();
   download(`sigmadaynote-${todayISO()}.json`, JSON.stringify(state, null, 2), 'application/json');
 }
 

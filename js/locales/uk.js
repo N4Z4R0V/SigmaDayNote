@@ -16,6 +16,22 @@ export default {
     'common.cancel': 'Скасувати',
     'common.back': 'Назад',
     'common.reminder': 'Нагадування',
+    'common.undo': 'Скасувати',
+    'common.deleted': 'Видалено',
+
+    'search.title': 'Пошук',
+    'search.placeholder': 'Шукати в усіх записах…',
+    'search.hint': 'Шукає в назвах, полях, чеклістах, підзавданнях і нотатках.',
+    'search.empty': 'Нічого не знайдено',
+    'search.count': { one: '{count} результат', few: '{count} результати', many: '{count} результатів', other: '{count} результату' },
+
+    'backup.due': { one: 'Немає копії понад {count} день', few: 'Немає копії понад {count} дні', many: 'Немає копії понад {count} днів', other: 'Немає копії понад {count} дня' },
+    'backup.now': 'Зробити копію',
+    'backup.later': 'Через тиждень',
+    'settings.lastBackup': 'Остання копія',
+    'settings.never': 'ніколи',
+    'settings.persistOn': 'Браузер не видалить ці дані самостійно.',
+    'settings.persistOff': 'Браузер може видалити дані, коли бракує місця. Робіть копії.',
     'common.untitled': 'Без назви',
 
     'summary.urgent': { one: '{count} термінова справа на сьогодні', few: '{count} термінові справи на сьогодні', many: '{count} термінових справ на сьогодні', other: '{count} термінової справи на сьогодні' },
@@ -28,9 +44,9 @@ export default {
     'filter.all': 'Усе',
     'filter.today': 'Сьогодні',
     'filter.soon': 'За 3 дні',
-    'filter.p1': '🔥 Термінові P1',
-    'filter.standalone': '🔔 Самостійні',
-    'filter.linked': '📎 Зі зв’язками',
+    'filter.p1': 'Термінові P1',
+    'filter.standalone': 'Самостійні',
+    'filter.linked': 'Зі зв’язками',
 
     'due.today': 'Сьогодні',
     'due.tomorrow': 'Завтра',
@@ -129,7 +145,7 @@ export default {
     'field.select': 'Список',
     'field.textarea': 'Довгий текст',
     'field.checkbox': 'Прапорець',
-    'field.formula': '🧮 Формула',
+    'field.formula': 'Формула',
 
     'builder.newTitle': 'Нова база',
     'builder.editTitle': 'Налаштування бази',
@@ -179,7 +195,6 @@ export default {
     'notify.unsupported': 'Цей браузер не підтримує сповіщення',
 
     'confirm.discard': 'Відкинути незбережені зміни?',
-    'confirm.deleteItem': 'Видалити цей елемент?',
     'confirm.deleteDb': 'Видалити базу «{name}» разом із записами ({count})?',
     'confirm.import': 'Замінити всі поточні дані копією (записи: {records}, нагадування: {reminders})?',
     'confirm.reset': 'Видалити всі дані та бази? Якщо вони потрібні, спочатку експортуйте копію.',

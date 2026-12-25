@@ -11,6 +11,7 @@ import { getSchema, recordTitle, reminderChunk, checklistStats, sumField } from 
 import { openRecord } from '../ui/editor.js';
 import { exportCsv } from '../services/backup.js';
 import { rerender } from '../ui/app.js';
+import { icon } from '../ui/icons.js';
 
 let activeId = null;
 export const closeDatabase = () => { activeId = null; };
@@ -20,16 +21,16 @@ function list() {
     <p class="hint">${t('db.hint')}</p>
     <div class="db-grid">
       ${state.schemas.map((s) => html`<button type="button" class="db-card" data-action="db.open" data-id="${s.id}">
-        <span class="big-icon">${s.icon}</span>
+        <span class="big-icon" style="color:${s.color}">${icon(s.icon)}</span>
         <b>${label(s)}</b>
         <span class="hint">${t('db.count', { count: state.records.filter((r) => r.schemaId === s.id).length })}</span>
         <span class="row">
-          ${chunks.all().filter((c) => s.chunks[c.id]).map((c) => html`<span class="mini-badge" title="${t(`chunk.${c.id}.name`)}">${c.icon}</span>`)}
-          ${s.fields.some((f) => f.type === 'formula') ? html`<span class="mini-badge formula">🧮</span>` : ''}
+          ${chunks.all().filter((c) => s.chunks[c.id]).map((c) => html`<span class="mini-badge" title="${t(`chunk.${c.id}.name`)}">${icon(c.icon)}</span>`)}
+          ${s.fields.some((f) => f.type === 'formula') ? html`<span class="mini-badge formula">${icon('calculate')}</span>` : ''}
         </span>
       </button>`)}
       <button type="button" class="db-card new" data-action="schema.new">
-        <span class="big-icon">＋</span><b>${t('db.create')}</b>
+        <span class="big-icon">${icon('add')}</span><b>${t('db.create')}</b>
       </button>
     </div>
   </div>`;
@@ -43,17 +44,17 @@ function recordCard(record, schema) {
     if (f.isTitle) continue;
     const text = fieldTypes.get(f.type)?.format(f, record.values[f.id]);
     if (!text) continue;
-    if (f.type === 'formula') formulas.push(html`<span class="mini-badge formula">🧮 ${label(f)}: ${text}</span>`);
+    if (f.type === 'formula') formulas.push(html`<span class="mini-badge formula">${icon('calculate')} ${label(f)}: ${text}</span>`);
     else previews.push(html`<span>${label(f)}: ${text.slice(0, 80)}</span>`);
   }
   const stats = schema.chunks.checklist ? checklistStats(record.chunkData.checklist) : null;
 
   return html`<div class="card ${rem?.done ? 'done' : ''}" data-action="item.open" data-id="${record.id}">
-    <div class="card-icon" style="background:${schema.color}22">${schema.icon}</div>
+    <div class="card-icon" style="background:${schema.color}22;color:${schema.color}">${icon(schema.icon)}</div>
     <div class="card-body">
       <div class="card-top">
         <div class="card-title">${recordTitle(record, schema)}</div>
-        ${rem?.dueAt ? html`<span class="card-tag">⏳ ${formatDate(rem.dueAt)}</span>` : ''}
+        ${rem?.dueAt ? html`<span class="card-tag">${icon('hourglass_empty')} ${formatDate(rem.dueAt)}</span>` : ''}
       </div>
       <div class="card-meta">${previews.slice(0, 4)}</div>
       <div class="card-badges">
@@ -62,7 +63,7 @@ function recordCard(record, schema) {
       </div>
       ${stats?.total ? html`<div class="progress"><div style="width:${Math.round((stats.done / stats.total) * 100)}%"></div></div>` : ''}
     </div>
-    ${rem ? html`<button type="button" class="card-check ${rem.done ? 'checked' : ''}" data-action="rem.toggle" data-id="${record.id}" aria-label="${t('rem.done')}">${rem.done ? '✓' : ''}</button>` : ''}
+    ${rem ? html`<button type="button" class="card-check ${rem.done ? 'checked' : ''}" data-action="rem.toggle" data-id="${record.id}" aria-label="${t('rem.done')}">${rem.done ? icon('check') : ''}</button>` : ''}
   </div>`;
 }
 
@@ -74,10 +75,10 @@ function single(schema) {
 
   return html`<div class="content">
     <div class="row">
-      <button type="button" class="icon-pill-btn" data-action="db.close">← ${t('db.all')}</button>
-      <button type="button" class="icon-pill-btn accent" data-action="db.add" data-id="${schema.id}">+ ${t('db.addRecord')}</button>
-      <button type="button" class="icon-pill-btn" data-action="schema.edit" data-id="${schema.id}">⚙️ ${t('db.configure')}</button>
-      <button type="button" class="icon-pill-btn" data-action="db.csv" data-id="${schema.id}">📤 CSV</button>
+      <button type="button" class="icon-pill-btn" data-action="db.close">${icon('arrow_back')} ${t('db.all')}</button>
+      <button type="button" class="icon-pill-btn accent" data-action="db.add" data-id="${schema.id}">${icon('add')} ${t('db.addRecord')}</button>
+      <button type="button" class="icon-pill-btn" data-action="schema.edit" data-id="${schema.id}">${icon('settings')} ${t('db.configure')}</button>
+      <button type="button" class="icon-pill-btn" data-action="db.csv" data-id="${schema.id}">${icon('file_upload')} CSV</button>
     </div>
     ${totals.length ? html`<div class="row">${totals}</div>` : ''}
     ${records.length ? records.map((r) => recordCard(r, schema)) : html`<div class="empty-box">${t('db.empty')}</div>`}
@@ -86,11 +87,11 @@ function single(schema) {
 
 export const databasesView = {
   id: 'databases',
-  icon: '🗂️',
+  icon: 'folder_copy',
   titleKey: 'nav.databases',
   title: () => {
     const s = activeId && getSchema(activeId);
-    return s ? `${s.icon} ${label(s)}` : t('db.title');
+    return s ? html`${icon(s.icon)} ${label(s)}` : t('db.title');
   },
   leave: closeDatabase,
   render() {

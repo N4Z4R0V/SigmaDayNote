@@ -10,8 +10,9 @@
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
-  <link rel="stylesheet" href="css/theme.css">
-  <link rel="stylesheet" href="css/app.css">
+  <!-- Zanim Tailwind przygotuje style (css/app.css), pokazujemy samo ciemne tło. -->
+  <style>body { background: #0f1014; } body:not(.ready) > :not(noscript) { visibility: hidden; }</style>
+  <script src="js/vendor/tailwind.js"></script>
 </head>
 <body>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>

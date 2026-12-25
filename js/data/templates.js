@@ -8,7 +8,7 @@ const named = (id, name) => ({ id, name });
 export function defaultSchemas() {
   return [
     {
-      id: 'shopping', nameKey: 'tpl.shopping', icon: '🛒', color: '#8b5cf6',
+      id: 'shopping', nameKey: 'tpl.shopping', icon: 'shopping_cart', color: '#8b5cf6',
       chunks: { checklist: true, reminders: false, calendar: true, links: true },
       fields: [
         field('title', 'text', 'listName'),
@@ -19,7 +19,7 @@ export function defaultSchemas() {
       ]
     },
     {
-      id: 'fuel', nameKey: 'tpl.fuel', icon: '⛽', color: '#f97316',
+      id: 'fuel', nameKey: 'tpl.fuel', icon: 'local_gas_station', color: '#f97316',
       chunks: { checklist: false, reminders: false, calendar: true, links: true },
       summary: { fieldId: 'f_total', kind: 'expense' },
       fields: [
@@ -32,7 +32,7 @@ export function defaultSchemas() {
       ]
     },
     {
-      id: 'meds', nameKey: 'tpl.meds', icon: '💊', color: '#10b981',
+      id: 'meds', nameKey: 'tpl.meds', icon: 'medication', color: '#10b981',
       chunks: { checklist: false, reminders: true, calendar: true, links: false },
       reminderDefaults: { repeat: 'daily' },
       fields: [
@@ -42,7 +42,7 @@ export function defaultSchemas() {
       ]
     },
     {
-      id: 'work', nameKey: 'tpl.work', icon: '💼', color: '#3b82f6',
+      id: 'work', nameKey: 'tpl.work', icon: 'work', color: '#3b82f6',
       chunks: { checklist: false, reminders: false, calendar: true, links: false },
       summary: { fieldId: 'total_pay', kind: 'income' },
       fields: [
@@ -55,7 +55,7 @@ export function defaultSchemas() {
       ]
     },
     {
-      id: 'notes', nameKey: 'tpl.notes', icon: '📝', color: '#f59e0b',
+      id: 'notes', nameKey: 'tpl.notes', icon: 'description', color: '#f59e0b',
       chunks: { checklist: false, reminders: false, calendar: false, links: true },
       fields: [
         field('title', 'text', 'noteTitle'),

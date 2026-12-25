@@ -13,10 +13,12 @@ import { linksPanel } from '../chunks/links.js';
 import { reminderPanel } from '../chunks/reminders.js';
 import { uid, clone, getSchema, getRecord, getReminder, recordTitle, applyFormulas, removeItem, findAny } from '../model.js';
 import { downloadIcs, canExportIcs } from '../services/ics.js';
-import { openModal, refresh, closeModal, requestClose, canLeave } from './modal.js';
+import { openModal, refresh, closeModal, requestClose, canLeave, onModalClose } from './modal.js';
 import { toast } from './toast.js';
+import { icon } from './icons.js';
 
 let draft = null;
+onModalClose(() => { draft = null; });
 
 const isDirty = () => !!draft && JSON.stringify(draft.data) !== draft.snapshot;
 const currentReminder = () => (draft.kind === 'reminder' ? draft.data : draft.data.chunkData.reminders);
@@ -74,7 +76,7 @@ function view() {
   if (draft.picking) return pickerView();
   if (draft.kind === 'reminder') {
     return html`
-      <div class="modal-title">🔔 ${t(draft.id ? 'rem.editTitle' : 'rem.newTitle')}</div>
+      <div class="modal-title">${icon('notifications')} ${t(draft.id ? 'rem.editTitle' : 'rem.newTitle')}</div>
       <div class="modal-sub">${t('rem.subtitle')}</div>
       <div class="form-group">
         <label class="form-label" for="remTitle">${t('rem.what')}</label>
@@ -90,14 +92,14 @@ function view() {
   const fields = schema.fields.map((f) => fieldTypes.get(f.type)?.input(f, draft.data.values[f.id]));
 
   return html`
-    <div class="modal-title">${schema.icon} ${t(draft.id ? 'record.edit' : 'record.new')}: ${label(schema)}</div>
-    <div class="modal-sub">${active.map((c) => `${c.icon} ${t(`chunk.${c.id}.name`)}`).join(' • ') || t('record.dataOnly')}</div>
+    <div class="modal-title">${icon(schema.icon)} ${t(draft.id ? 'record.edit' : 'record.new')}: ${label(schema)}</div>
+    <div class="modal-sub row">${active.length ? active.map((c) => html`<span class="inline-item">${icon(c.icon)} ${t(`chunk.${c.id}.name`)}</span>`) : t('record.dataOnly')}</div>
     ${fields}
     ${schema.fields.filter((f) => f.type === 'formula').map((f) =>
-      html`<div class="hint">🧮 ${label(f)} = ${toDisplay(f.formula, schema.fields, label)}</div>`)}
+      html`<div class="hint">${icon('calculate')} ${label(f)} = ${toDisplay(f.formula, schema.fields, label)}</div>`)}
     ${active.map((c) => c.panel?.(draft))}
     ${!schema.chunks.reminders && draft.id ? html`<div class="form-group">
-      <button type="button" class="icon-pill-btn block" data-action="editor.spawnReminder">🔔 ${t('record.spawnReminder')}</button>
+      <button type="button" class="icon-pill-btn full" data-action="editor.spawnReminder">${icon('notifications')} ${t('record.spawnReminder')}</button>
     </div>` : ''}
     ${footer()}`;
 }
@@ -106,15 +108,15 @@ function pickerView() {
   const taken = new Set([draft.id, ...draft.data.links]);
   const items = [...state.records, ...state.reminders].filter((x) => !taken.has(x.id)).map((x) => findAny(x.id)).filter(Boolean);
   return html`
-    <div class="modal-title">📎 ${t('links.add')}</div>
+    <div class="modal-title">${icon('link')} ${t('links.add')}</div>
     <div class="modal-sub">${t('links.pickHint')}</div>
     <div class="content" style="padding:0 0 14px">
       ${items.length ? items.map((it) => html`<div class="card" data-action="links.attach" data-id="${it.id}">
-        <div class="big-icon">${it.icon}</div>
+        <div class="big-icon">${icon(it.icon)}</div>
         <div class="card-body"><div class="card-title">${it.title}</div><div class="hint">${it.typeName}</div></div>
       </div>`) : html`<div class="empty-box">${t('links.none')}</div>`}
     </div>
-    <button type="button" class="btn btn-secondary" data-action="links.back">← ${t('common.back')}</button>`;
+    <button type="button" class="btn btn-secondary" data-action="links.back">${icon('arrow_back')} ${t('common.back')}</button>`;
 }
 
 // ---------- Akcje ----------
@@ -199,9 +201,30 @@ on('cl.add', () => {
   document.getElementById('clText')?.focus();
 });
 on('cl.toggle', (el) => changeChecklist((list) => list.map((i) => (i.id === el.dataset.id ? { ...i, done: !i.done } : i))));
-on('cl.remove', (el) => changeChecklist((list) => list.filter((i) => i.id !== el.dataset.id)));
+// Usuwa pozycje i pokazuje "Cofnij" (działa też po zamknięciu okna zapisanego wpisu).
+function removeFromChecklist(match) {
+  const removed = draft.data.chunkData.checklist.map((item, index) => ({ item, index })).filter((x) => match(x.item));
+  if (!removed.length) return;
+  const source = draft;
+  const putBack = (list) => {
+    const next = [...list];
+    removed.forEach(({ item, index }) => { if (!next.some((i) => i.id === item.id)) next.splice(index, 0, clone(item)); });
+    return next;
+  };
+  changeChecklist((list) => list.filter((i) => !match(i)));
+  toast(t('common.deleted'), {
+    onUndo: () => {
+      if (draft === source || (source.id && draft?.id === source.id)) return changeChecklist(putBack);
+      const saved = source.id && getRecord(source.id);
+      if (!saved) return;
+      saved.chunkData.checklist = putBack(saved.chunkData.checklist);
+      commit();
+    }
+  });
+}
+on('cl.remove', (el) => removeFromChecklist((i) => i.id === el.dataset.id));
 on('cl.reset', () => changeChecklist((list) => list.map((i) => ({ ...i, done: false }))));
-on('cl.clear', () => changeChecklist((list) => list.filter((i) => !i.done)));
+on('cl.clear', () => removeFromChecklist((i) => i.done));
 
 on('editor.save', () => {
   const list = draft.kind === 'reminder' ? state.reminders : state.records;
@@ -215,10 +238,10 @@ on('editor.save', () => {
 });
 
 on('editor.delete', () => {
-  if (!confirm(t('confirm.deleteItem'))) return;
-  removeItem(draft.id);
+  const restore = removeItem(draft.id);
   closeModal();
   commit();
+  toast(t('common.deleted'), { onUndo: () => { restore(); commit(); } });
 });
 
 on('editor.spawnReminder', () => {

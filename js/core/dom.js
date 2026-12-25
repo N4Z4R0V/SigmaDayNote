@@ -18,6 +18,9 @@ function render(value) {
   return escapeHtml(value);
 }
 
+// Tylko dla stałych z kodu (np. ikony SVG) — nigdy dla tekstu od użytkownika.
+export const raw = (value) => new SafeHtml(value);
+
 export function html(strings, ...values) {
   let out = strings[0];
   values.forEach((v, i) => { out += render(v) + strings[i + 1]; });

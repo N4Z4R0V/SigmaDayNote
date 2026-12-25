@@ -10,6 +10,7 @@ import { html } from '../core/dom.js';
 import { t, label, intlLocale } from '../core/i18n.js';
 import { formatDate, todayISO } from '../core/dates.js';
 import { state } from '../core/store.js';
+import { icon } from '../ui/icons.js';
 
 export const fieldTypes = createRegistry();
 
@@ -69,7 +70,7 @@ define('formula', {
   numeric: true,
   input: (field, value) =>
     html`<div class="form-group">
-      <span class="form-label">🧮 ${label(field)} (${t('form.auto')})</span>
+      <span class="form-label">${icon('calculate')} ${label(field)} (${t('form.auto')})</span>
       <div class="formula-box">
         <span class="formula-expr" data-formula-expr="${field.id}"></span>
         <span class="formula-val" data-formula="${field.id}">${value === null ? '—' : fieldTypes.get('formula').format(field, value)}</span>

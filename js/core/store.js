@@ -27,7 +27,12 @@ export async function load() {
   setLang(state.settings.lang);
 }
 
+// Funkcje uruchamiane tuż przed zapisem (np. licznik wieku kopii zapasowej).
+const beforeSave = new Set();
+export const onBeforeSave = (fn) => beforeSave.add(fn);
+
 export function commit() {
+  beforeSave.forEach((fn) => fn());
   const snapshot = JSON.parse(JSON.stringify(state));
   queue = queue
     .then(() => storage.write(snapshot))
@@ -35,6 +40,11 @@ export function commit() {
     .catch((err) => errorHandler(err));
   emit();
   return queue;
+}
+
+// Tylko dla tests.js: stan w pamięci, bez zapisu.
+export function replaceStateForTests(data) {
+  state = normalize(data);
 }
 
 export function replaceState(data) {

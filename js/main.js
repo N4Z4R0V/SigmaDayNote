@@ -1,7 +1,10 @@
 // Punkt startowy aplikacji.
 
 import { startActions } from './core/actions.js';
-import { load, subscribe, onStorageError } from './core/store.js';
+import { load, subscribe, onStorageError, onBeforeSave, commit } from './core/store.js';
+import { trackBackupAge } from './services/reminder-backup.js';
+import { loadStyles } from './ui/styles.js';
+import { searchView } from './views/search.js';
 import { todayISO } from './core/dates.js';
 import { t } from './core/i18n.js';
 import { views, rerender } from './ui/app.js';
@@ -17,9 +20,10 @@ import { settingsView } from './views/settings.js';
 import { startNotifications } from './services/notifications.js';
 
 // Kolejność rejestracji = kolejność zakładek w dolnym pasku.
-[remindersView, eventsView, databasesView, calendarView, settingsView].forEach((v) => views.register(v));
+[remindersView, eventsView, databasesView, calendarView, searchView, settingsView].forEach((v) => views.register(v));
 
 async function main() {
+  await loadStyles().catch(console.error);
   try {
     await load();
   } catch (err) {
@@ -31,6 +35,8 @@ async function main() {
   subscribe(rerender);
   startActions();
   startModal();
+  onBeforeSave(trackBackupAge);
+  if (trackBackupAge()) commit();
   rerender();
   startNotifications();
 

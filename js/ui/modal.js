@@ -28,7 +28,11 @@ export function refresh() {
   el.scrollTop = scroll;
 }
 
+const closeListeners = new Set();
+export const onModalClose = (fn) => closeListeners.add(fn);
+
 export function closeModal() {
+  closeListeners.forEach((fn) => fn());
   current = null;
   backdrop().classList.remove('open');
   sheet().innerHTML = '';

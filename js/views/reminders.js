@@ -10,44 +10,47 @@ import { allReminders, monthSummary, toggleDone } from '../model.js';
 import { openReminder } from '../ui/editor.js';
 import { toast } from '../ui/toast.js';
 import { rerender } from '../ui/app.js';
+import { icon } from '../ui/icons.js';
+import { backupDue, snoozeBackup, BACKUP_DAYS } from '../services/reminder-backup.js';
+import { exportBackup } from '../services/backup.js';
 
 const FILTERS = [
   { id: 'all', match: () => true },
   { id: 'today', match: (x) => x.rem.dueAt?.slice(0, 10) === todayISO() },
   { id: 'soon', match: (x) => { if (!x.rem.dueAt) return false; const d = diffDays(x.rem.dueAt); return d >= 0 && d <= 3; } },
-  { id: 'p1', match: (x) => x.rem.priority === 'P1' },
-  { id: 'standalone', match: (x) => x.kind === 'reminder' },
-  { id: 'linked', match: (x) => x.links.length > 0 }
+  { id: 'p1', icon: 'local_fire_department', match: (x) => x.rem.priority === 'P1' },
+  { id: 'standalone', icon: 'notifications', match: (x) => x.kind === 'reminder' },
+  { id: 'linked', icon: 'link', match: (x) => x.links.length > 0 }
 ];
 let filter = 'all';
 
 function dueLabel(dueAt) {
-  if (!dueAt) return '';
   const diff = diffDays(dueAt);
   const time = dueAt.length > 10 ? `, ${dueAt.slice(11, 16)}` : '';
-  if (diff === 0) return `⏳ ${t('due.today')}${time}`;
-  if (diff === 1) return `⏳ ${t('due.tomorrow')}${time}`;
-  if (diff > 1) return `⏳ ${formatDate(dueAt)}${time} (${t('days.left', { count: diff })})`;
-  return `❗ ${t('due.overdue')}: ${formatDate(dueAt)} (${t('days.count', { count: -diff })})`;
+  if (diff < 0) return html`${icon('error')} ${t('due.overdue')}: ${formatDate(dueAt)} (${t('days.count', { count: -diff })})`;
+  const text = diff === 0 ? `${t('due.today')}${time}`
+    : diff === 1 ? `${t('due.tomorrow')}${time}`
+      : `${formatDate(dueAt)}${time} (${t('days.left', { count: diff })})`;
+  return html`${icon('hourglass_empty')} ${text}`;
 }
 
 function card(x) {
   const r = x.rem;
   const subDone = (r.subtasks || []).filter((s) => s.done).length;
   return html`<div class="card ${r.done ? 'done' : ''}" data-action="item.open" data-id="${x.id}">
-    <button type="button" class="card-check ${r.done ? 'checked' : ''}" data-action="rem.toggle" data-id="${x.id}" aria-label="${t('rem.done')}">${r.done ? '✓' : ''}</button>
+    <button type="button" class="card-check ${r.done ? 'checked' : ''}" data-action="rem.toggle" data-id="${x.id}" aria-label="${t('rem.done')}">${r.done ? icon('check') : ''}</button>
     <div class="card-body">
-      <div class="card-top"><div class="card-title">${x.icon} ${x.title}</div><span class="card-tag">${x.tag}</span></div>
+      <div class="card-top"><div class="card-title">${icon(x.icon)} ${x.title}</div><span class="card-tag">${x.tag}</span></div>
       <div class="card-meta">
         ${r.dueAt ? html`<span>${dueLabel(r.dueAt)}</span>` : ''}
-        ${r.remindAt ? html`<span>🔔 ${formatDateTime(r.remindAt)}</span>` : ''}
+        ${r.remindAt ? html`<span>${icon('notifications')} ${formatDateTime(r.remindAt)}</span>` : ''}
       </div>
       <div class="card-badges">
-        ${r.priority && r.priority !== 'P3' ? html`<span class="mini-badge ${r.priority.toLowerCase()}">⚑ ${r.priority}</span>` : ''}
-        ${r.repeat && r.repeat !== 'none' ? html`<span class="mini-badge">🔁 ${t(`repeat.${r.repeat}`)}</span>` : ''}
-        ${r.subtasks?.length ? html`<span class="mini-badge">☑ ${subDone}/${r.subtasks.length}</span>` : ''}
-        ${r.quickNotes?.length ? html`<span class="mini-badge">🗒 ${r.quickNotes.length}</span>` : ''}
-        ${x.links.length ? html`<span class="mini-badge link">📎 ${x.links.length}</span>` : ''}
+        ${r.priority && r.priority !== 'P3' ? html`<span class="mini-badge ${r.priority.toLowerCase()}">${icon('flag')} ${r.priority}</span>` : ''}
+        ${r.repeat && r.repeat !== 'none' ? html`<span class="mini-badge">${icon('repeat')} ${t(`repeat.${r.repeat}`)}</span>` : ''}
+        ${r.subtasks?.length ? html`<span class="mini-badge">${icon('check_box')} ${subDone}/${r.subtasks.length}</span>` : ''}
+        ${r.quickNotes?.length ? html`<span class="mini-badge">${icon('sticky_note_2')} ${r.quickNotes.length}</span>` : ''}
+        ${x.links.length ? html`<span class="mini-badge link">${icon('link')} ${x.links.length}</span>` : ''}
       </div>
     </div>
   </div>`;
@@ -55,7 +58,7 @@ function card(x) {
 
 export const remindersView = {
   id: 'reminders',
-  icon: '☑️',
+  icon: 'checklist',
   titleKey: 'nav.reminders',
   render() {
     const all = allReminders();
@@ -67,6 +70,13 @@ export const remindersView = {
     const feed = all.filter(FILTERS.find((f) => f.id === filter).match).sort((a, b) => sortKey(a).localeCompare(sortKey(b)));
 
     return html`<div class="content">
+      ${backupDue() ? html`<div class="backup-banner">
+        <span class="inline-item">${icon('save')} ${t('backup.due', { count: BACKUP_DAYS })}</span>
+        <span class="row">
+          <button type="button" class="icon-pill-btn accent" data-action="backup.now">${t('backup.now')}</button>
+          <button type="button" class="icon-pill-btn" data-action="backup.later">${t('backup.later')}</button>
+        </span>
+      </div>` : ''}
       <div class="summary-card">
         <div class="sum-left">
           <div class="sum-badge ${urgent ? 'urgent' : ''}">${pending.length}</div>
@@ -81,9 +91,9 @@ export const remindersView = {
         </div>
       </div>
       <div class="filters">
-        ${FILTERS.map((f) => html`<button type="button" class="pill ${filter === f.id ? 'active' : ''}" data-action="filter.set" data-id="${f.id}">${t(`filter.${f.id}`)}</button>`)}
+        ${FILTERS.map((f) => html`<button type="button" class="pill ${filter === f.id ? 'active' : ''}" data-action="filter.set" data-id="${f.id}">${f.icon ? icon(f.icon) : ''} ${t(`filter.${f.id}`)}</button>`)}
       </div>
-      <button type="button" class="icon-pill-btn accent block" data-action="rem.new">+ ${t('rem.newTitle')}</button>
+      <button type="button" class="icon-pill-btn accent full" data-action="rem.new">${icon('add')} ${t('rem.newTitle')}</button>
       ${feed.length ? feed.map(card) : html`<div class="empty-box">${t('rem.empty')}</div>`}
     </div>`;
   }
@@ -94,6 +104,8 @@ on('rem.new', () => openReminder());
 on('rem.toggle', (el) => {
   const item = allReminders().find((x) => x.id === el.dataset.id);
   if (!item) return;
-  if (toggleDone(item.rem) === 'shifted') toast(`🔁 ${t('rem.shifted')}`);
+  if (toggleDone(item.rem) === 'shifted') toast(t('rem.shifted'), { iconName: 'repeat' });
   commit();
 });
+on('backup.now', () => exportBackup());
+on('backup.later', () => { snoozeBackup(); commit(); });

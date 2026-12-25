@@ -28,6 +28,8 @@ Po minucie lub dwóch nowa wersja jest na GitHub Pages.
 
 ## Dane
 
+Lupa w nagłówku przeszukuje wszystkie wpisy. Po usunięciu pojawia się na kilka sekund przycisk „Cofnij”. Po 30 dniach bez kopii aplikacja o niej przypomni.
+
 Dane są tylko w Twojej przeglądarce. Telefon i komputer mają osobne dane — przenosisz je przez ⚙️ → eksport / import kopii.
 
 ## Jak rozbudowywać

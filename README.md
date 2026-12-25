@@ -1,7 +1,8 @@
 # SigmaDayNote
 
 A personal 4-in-1 organizer: **reminders**, **notes**, **custom databases with formulas** and a **calendar with countdowns**.
-Plain HTML, CSS and JavaScript. No frameworks, no build step. Installable PWA that works offline.
+Plain HTML and JavaScript, styled with Tailwind CSS (bundled browser build, compiled on the fly). No build step. Installable PWA that works offline.
+Icons: Material Design (Apache 2.0). Tailwind CSS: MIT.
 
 **App:** https://n4z4r0v.github.io/SigmaDayNote/
 
@@ -32,6 +33,8 @@ Then open http://localhost:8080. Tests: http://localhost:8080/tests.html.
 | `js/ui/` | app shell, editor, database builder, modal |
 | `js/services/` | notifications, backup/CSV, `.ics` export |
 | `js/data/` | starter database templates and sample data |
+| `js/vendor/` | Tailwind CSS browser build |
+| `css/app.css` | all styles, written for Tailwind |
 | `js/locales/` | translations |
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for how to extend it.

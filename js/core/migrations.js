@@ -2,10 +2,21 @@
 // 1) zwiększ DATA_VERSION, 2) dopisz funkcję MIGRATIONS[staraWersja].
 // Dzięki temu stare kopie zapasowe nadal się wczytają.
 
-export const DATA_VERSION = 1;
+export const DATA_VERSION = 2;
+
+// Wersja 1 trzymała ikony baz jako emoji; od wersji 2 to nazwy ikon Material.
+const EMOJI_ICONS = {
+  '📦': 'inventory_2', '🛒': 'shopping_cart', '⛽': 'local_gas_station', '🚗': 'directions_car',
+  '💊': 'medication', '💼': 'work', '📝': 'description', '👥': 'group', '💳': 'credit_card',
+  '🏠': 'home', '✈️': 'flight', '🐾': 'pets'
+};
 
 const MIGRATIONS = {
-  // 1: (data) => ({ ...data, noweCos: [], version: 2 }),
+  1: (data) => ({
+    ...data,
+    schemas: data.schemas.map((s) => ({ ...s, icon: EMOJI_ICONS[s?.icon] || 'inventory_2' })),
+    version: 2
+  })
 };
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
