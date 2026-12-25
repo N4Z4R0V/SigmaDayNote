@@ -105,6 +105,12 @@ export default {
     'cycle.history': 'Історія',
     'tpl.supply': 'Запас',
     'tpl.cycle': 'Цикл',
+    'rem.atDue': 'У термін',
+    'rem.before1h': 'за 1 год',
+    'rem.before1d': 'за 1 день',
+    'rem.before3d': 'за 3 дні',
+    'rem.before14d': 'за 14 днів',
+    'rem.signalLate': 'Сповіщення припадає після терміну. Встановіть його раніше.',
     'common.undo': 'Скасувати',
     'common.deleted': 'Видалено',
 

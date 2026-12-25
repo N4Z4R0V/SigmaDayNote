@@ -107,6 +107,12 @@ export default {
     'cycle.history': 'History',
     'tpl.supply': 'Supply',
     'tpl.cycle': 'Cycle',
+    'rem.atDue': 'On time',
+    'rem.before1h': '1 h before',
+    'rem.before1d': '1 day before',
+    'rem.before3d': '3 days before',
+    'rem.before14d': '14 days before',
+    'rem.signalLate': 'The notification is after the deadline. Set it earlier.',
     'common.undo': 'Undo',
     'common.deleted': 'Deleted',
 

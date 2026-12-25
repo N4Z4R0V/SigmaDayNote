@@ -235,5 +235,10 @@
   .card.alert.soon { @apply border-warn/50; }
   .card.alert.over { @apply border-danger/50; }
 
+  .token-chip { @apply min-h-9; }
+  .token-chip.active { @apply border-accent bg-accent font-bold text-black; }
+  .token-chip:disabled { @apply opacity-35; }
+  .warning { @apply mt-1.5 flex items-center gap-1 text-xs font-semibold text-danger; }
+
   .empty-box { @apply rounded-2xl border border-dashed border-line bg-surface px-4 py-6 text-center text-[13px] text-muted; }
 }

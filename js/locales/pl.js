@@ -105,6 +105,12 @@ export default {
     'cycle.history': 'Historia',
     'tpl.supply': 'Zapas',
     'tpl.cycle': 'Cykl',
+    'rem.atDue': 'W terminie',
+    'rem.before1h': '1 godz. wcześniej',
+    'rem.before1d': '1 dzień wcześniej',
+    'rem.before3d': '3 dni wcześniej',
+    'rem.before14d': '14 dni wcześniej',
+    'rem.signalLate': 'Powiadomienie wypada po terminie. Ustaw je wcześniej.',
     'common.undo': 'Cofnij',
     'common.deleted': 'Usunięto',
 

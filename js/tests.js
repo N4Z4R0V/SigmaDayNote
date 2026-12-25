@@ -2,7 +2,7 @@
 // Nie dotykają Twoich danych.
 
 import { evaluate, toDisplay, fromDisplay } from './core/formula.js';
-import { shiftDate, diffDays, addDays } from './core/dates.js';
+import { shiftDate, diffDays, addDays, shiftMinutes, minutesBetween } from './core/dates.js';
 import { html } from './core/dom.js';
 import { LOCALES, setLang, t } from './core/i18n.js';
 import { normalize } from './core/migrations.js';
@@ -149,6 +149,10 @@ test('cycle: month end is kept', forecast('cycle', { ...emptyData('cycle', day),
 test('cycle: overdue by mileage', forecast('cycle', { ...oil, kmNow: '111000' }, day).level, 'over');
 const doneOil = completeCycle(oil, day);
 test('cycle: done moves the next term and keeps history', [doneOil.lastDate, doneOil.lastKm, doneOil.history.length], [day, '103800', 1]);
+
+test('dates: day before keeps the hour across DST', shiftMinutes('2027-03-29T18:00', -1440), '2027-03-28T18:00');
+test('dates: hour before crosses midnight', shiftMinutes('2027-01-01T00:30', -60), '2026-12-31T23:30');
+test('dates: distance between deadlines', minutesBetween('2027-01-01T18:00', '2027-01-04T18:00'), 4320);
 
 const failed = results.filter((r) => !r.ok).length;
 document.getElementById('out').textContent = `${results.length - failed} passed, ${failed} failed\n\n${results.map((r) => r.line).join('\n')}`;

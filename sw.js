@@ -2,7 +2,7 @@
 // a bez internetu — kopia z pamięci podręcznej.
 // Dodajesz nowy plik? Dopisz go do FILES.
 
-const CACHE = 'sigmadaynote-v5';
+const CACHE = 'sigmadaynote-v6';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css', 'js/vendor/tailwind.js',

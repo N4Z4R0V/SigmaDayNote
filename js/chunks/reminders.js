@@ -2,9 +2,20 @@
 
 import { html } from '../core/dom.js';
 import { t } from '../core/i18n.js';
-import { REPEATS, formatDate } from '../core/dates.js';
+import { REPEATS, formatDate, nowISO, shiftMinutes } from '../core/dates.js';
 import { canExportIcs } from '../services/ics.js';
 import { icon } from '../ui/icons.js';
+
+// Ile minut przed terminem ma przyjść powiadomienie.
+const LEADS = [[0, 'rem.atDue'], [60, 'rem.before1h'], [1440, 'rem.before1d'], [4320, 'rem.before3d'], [20160, 'rem.before14d']];
+
+export const signalIsLate = (rem) => !!(rem.remindAt && rem.dueAt && rem.remindAt > rem.dueAt);
+
+// Przycisk jest nieaktywny, gdy nie ma terminu albo wyliczona chwila już minęła.
+const leadButton = (rem, [minutes, key]) => {
+  const at = rem.dueAt ? shiftMinutes(rem.dueAt, -minutes) : '';
+  return html`<button type="button" class="token-chip ${at && rem.remindAt === at ? 'active' : ''}" data-action="rem.lead" data-minutes="${minutes}" ${!at || at < nowISO() ? 'disabled' : ''}>${t(key)}</button>`;
+};
 
 // config[część] === false ukrywa ją (ustawienie bazy).
 export function reminderPanel(rem, config = {}) {
@@ -31,18 +42,19 @@ export function reminderPanel(rem, config = {}) {
       </div>
     </div>
 
-    <div class="grid-2 form-group">
-      ${show('repeat') ? html`<div>
+    ${show('signal') ? html`<div class="form-group">
+      <label class="form-label" for="remSignal">${icon('notifications')} ${t('rem.signal')}</label>
+      <input class="form-input" id="remSignal" type="datetime-local" value="${rem.remindAt || ''}" max="${rem.dueAt || ''}" data-input="rem.set" data-key="remindAt">
+      <div class="row mt-1.5">${LEADS.map((lead) => leadButton(rem, lead))}</div>
+      <p class="warning" data-signal-late ${signalIsLate(rem) ? '' : 'hidden'}>${icon('error')} ${t('rem.signalLate')}</p>
+    </div>` : ''}
+
+    ${show('repeat') ? html`<div class="form-group">
         <label class="form-label" for="remRepeat">${icon('repeat')} ${t('rem.repeat')}</label>
         <select class="form-select" id="remRepeat" data-change="rem.set" data-key="repeat">
           ${REPEATS.map((r) => html`<option value="${r}" ${rem.repeat === r ? 'selected' : ''}>${t(`repeat.${r}`)}</option>`)}
         </select>
-      </div>` : ''}
-      ${show('signal') ? html`<div>
-        <label class="form-label" for="remSignal">${icon('notifications')} ${t('rem.signal')}</label>
-        <input class="form-input" id="remSignal" type="datetime-local" value="${rem.remindAt || ''}" data-input="rem.set" data-key="remindAt">
-      </div>` : ''}
-    </div>
+    </div>` : ''}
 
     ${show('subtasks') ? html`<div class="form-group">
       <span class="form-label">${t('rem.subtasks')}</span>

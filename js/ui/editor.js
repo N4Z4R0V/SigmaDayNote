@@ -5,7 +5,7 @@ import { on } from '../core/actions.js';
 import { html } from '../core/dom.js';
 import { t, label } from '../core/i18n.js';
 import { state, commit } from '../core/store.js';
-import { todayISO, addDays } from '../core/dates.js';
+import { todayISO, addDays, nowISO, shiftMinutes, minutesBetween } from '../core/dates.js';
 import { toDisplay } from '../core/formula.js';
 import { fieldTypes, formulaKey } from '../fields/index.js';
 import { customPanel, tableTotals } from '../chunks/custom.js';
@@ -17,7 +17,7 @@ import { FORECAST_KINDS, emptyData, forecast, stockNow, useStock, refillStock, s
 import { statusText } from '../chunks/forecast.js';
 import { chunks } from '../chunks/index.js';
 import { linksPanel } from '../chunks/links.js';
-import { reminderPanel } from '../chunks/reminders.js';
+import { reminderPanel, signalIsLate } from '../chunks/reminders.js';
 import { uid, clone, getSchema, getFragment, activeFragmentIds, getRecord, getReminder, recordTitle, applyFormulas, removeItem, findAny } from '../model.js';
 import { downloadIcs, canExportIcs } from '../services/ics.js';
 import { openModal, refresh, closeModal, requestClose, canLeave, onModalClose } from './modal.js';
@@ -386,20 +386,53 @@ on('fragment.create', () => {
 });
 
 on('rem.title', (el) => { draft.data.title = el.value; });
+// Zmiana terminu przesuwa powiadomienie razem z nim (zachowuje "ile wcześniej").
+const previousDue = new WeakMap();
+function moveDue(rem, next) {
+  const before = rem.dueAt || previousDue.get(rem);
+  rem.dueAt = next;
+  delete rem.anchorDay;
+  if (!next) { if (before) previousDue.set(rem, before); return; }
+  previousDue.delete(rem);
+  if (!before || !rem.remindAt) return;
+  rem.remindAt = shiftMinutes(rem.remindAt, minutesBetween(before, next));
+  delete rem.remindAnchorDay;
+}
+
 on('rem.set', (el) => {
   const rem = currentReminder();
   const key = el.dataset.key;
-  rem[key] = el.type === 'checkbox' ? el.checked : el.value;
+  if (key === 'dueAt') {
+    moveDue(rem, el.value);
+    // Nie przerysowujemy okna, żeby nie przerwać wpisywania daty.
+    const signal = document.getElementById('remSignal');
+    if (signal) { signal.value = rem.remindAt || ''; signal.max = rem.dueAt; }
+  } else rem[key] = el.type === 'checkbox' ? el.checked : el.value;
+  const warning = document.querySelector('[data-signal-late]');
+  if (warning) warning.hidden = !signalIsLate(rem);
+  if (signalIsLate(rem) === false && (key === 'dueAt' || key === 'remindAt')) markLead(rem);
   if (key === 'dueAt' || key === 'repeat') delete rem.anchorDay;
   if (key === 'remindAt' || key === 'repeat') delete rem.remindAnchorDay;
   const ics = document.querySelector('[data-action="rem.ics"]');
   if (ics) ics.disabled = !canExportIcs(rem);
 });
 on('rem.priority', (el) => { currentReminder().priority = el.dataset.value; refresh(); });
+// Po ręcznej zmianie dat odświeżamy tylko stan przycisków "ile wcześniej".
+function markLead(rem) {
+  for (const button of document.querySelectorAll('[data-action="rem.lead"]')) {
+    const at = rem.dueAt ? shiftMinutes(rem.dueAt, -Number(button.dataset.minutes)) : '';
+    button.disabled = !at || at < nowISO();
+    button.classList.toggle('active', !!at && rem.remindAt === at);
+  }
+}
 on('rem.quickDue', (el) => {
+  moveDue(currentReminder(), `${addDays(todayISO(), Number(el.dataset.days))}T18:00`);
+  refresh();
+});
+on('rem.lead', (el) => {
   const rem = currentReminder();
-  rem.dueAt = `${addDays(todayISO(), Number(el.dataset.days))}T18:00`;
-  delete rem.anchorDay;
+  rem.remindAt = shiftMinutes(rem.dueAt, -Number(el.dataset.minutes));
+  delete rem.remindAnchorDay;
   refresh();
 });
 on('rem.ics', () => {
@@ -480,6 +513,8 @@ on('cl.clear', () => removeFromChecklist((i) => i.done));
 on('editor.save', () => {
   const list = draft.kind === 'reminder' ? state.reminders : state.records;
   if (draft.kind === 'reminder' && !draft.data.title.trim()) return toast(t('rem.needTitle'));
+  const rem = currentReminder();
+  if (rem && signalIsLate(rem)) return toast(t('rem.signalLate'));
   if (draft.kind === 'record') applyFormulas(getSchema(draft.schemaId), draft.data.values);
   // Zmiana definicji fragmentu mogła dodać formuły — przeliczamy przed zapisem.
   if (draft.kind === 'record') {

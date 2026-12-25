@@ -30,6 +30,12 @@ function addMonths(d, months, anchorDay) {
   return target;
 }
 
+// Arytmetyka na "czasie z zegarka" (RRRR-MM-DDTGG:MM). Liczymy w UTC,
+// więc zmiana czasu letniego nie przesuwa godziny.
+const wallClock = (iso) => Date.parse(`${iso.slice(0, 16)}Z`);
+export const shiftMinutes = (iso, minutes) => new Date(wallClock(iso) + minutes * 60000).toISOString().slice(0, 16);
+export const minutesBetween = (from, to) => Math.round((wallClock(to) - wallClock(from)) / 60000);
+
 export const REPEATS = ['none', 'daily', 'weekly', 'monthly', 'yearly'];
 
 export function shiftDate(iso, repeat, anchorDay) {
