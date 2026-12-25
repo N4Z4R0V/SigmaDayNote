@@ -19,9 +19,6 @@ export function openAddMenu(date = '') {
       ${state.schemas.map((s) => html`<button type="button" class="action-tile" data-action="add.record" data-id="${s.id}" data-date="${date}">
         <span class="big-icon">${icon(s.icon)}</span>${label(s)}
       </button>`)}
-      <button type="button" class="action-tile dashed" data-action="schema.new">
-        <span class="big-icon">${icon('settings')}</span>${t('db.create')}
-      </button>
     </div>
     <button type="button" class="btn btn-secondary" data-action="modal.close">${t('common.cancel')}</button>`);
 }

@@ -68,7 +68,7 @@
   .sum-sub { @apply mt-0.5 text-xs text-muted; }
   .sum-right { @apply border-l border-line pl-3 text-right text-xs whitespace-nowrap; }
   .backup-banner { @apply flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-accent/50 bg-accent/10 px-3.5 py-3 text-[13px]; }
-  .filters { @apply flex gap-2 overflow-x-auto [scrollbar-width:none]; }
+  .filters { @apply flex flex-wrap gap-2; }
   .pill { @apply min-h-9 inline-flex items-center gap-1 rounded-full border border-line bg-surface px-3 py-1.5 text-xs font-medium whitespace-nowrap; }
   .pill.active { @apply border-white bg-white font-bold text-app; }
   .content { @apply flex flex-col gap-2.5 px-4; }
@@ -134,7 +134,6 @@
   .action-grid { @apply mb-3.5 grid grid-cols-2 gap-2.5; }
   .action-tile { @apply flex flex-col items-center gap-1.5 rounded-[14px] border border-line bg-surface-2 px-2.5 py-3 text-center text-[13px] font-semibold hover:border-accent; }
   .action-tile.featured { @apply border-danger/50 bg-danger/10; }
-  .action-tile.dashed { @apply border-dashed border-accent text-accent; }
   .big-icon { @apply text-2xl; }
 
   /* Formularze */
