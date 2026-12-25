@@ -1,0 +1,19 @@
+/* Kolory i wymiary w jednym miejscu — nowy motyw = nowy zestaw zmiennych. */
+:root {
+  color-scheme: dark;
+  --bg-outer: #07080a;
+  --bg: #0f1014;
+  --surface: #181a20;
+  --surface-2: #22252e;
+  --sheet: #1a1d24;
+  --border: #2a2e39;
+  --text: #f3f4f6;
+  --muted: #9ca3af;
+  --accent: #f59e0b;
+  --red: #ef4444;
+  --orange: #f97316;
+  --green: #10b981;
+  --blue: #3b82f6;
+  --purple: #8b5cf6;
+  --shell-width: 450px;
+}

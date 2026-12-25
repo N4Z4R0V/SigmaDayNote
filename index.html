@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'">
+  <meta name="theme-color" content="#0f1014">
+  <meta name="description" content="SigmaDayNote: reminders, notes, custom databases and calendar in one offline app.">
+  <title>SigmaDayNote</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="css/theme.css">
+  <link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+  <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+  <div class="app-shell" id="appShell">
+    <header class="header" id="header"></header>
+    <main id="view"></main>
+    <nav class="bottom-nav" id="nav"></nav>
+  </div>
+
+  <div class="modal-backdrop" id="modalBackdrop">
+    <div class="modal-sheet" id="modalSheet" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <noscript>SigmaDayNote needs JavaScript.</noscript>
+  <script type="module" src="js/main.js"></script>
+</body>
+</html>
