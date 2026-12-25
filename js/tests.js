@@ -11,6 +11,8 @@ import { buildIcs } from './services/ics.js';
 import { csvCell } from './services/backup.js';
 import { applyFormulas, checklistStats, toggleDone, removeItem, removeSchema, searchItems, fold, activeFragmentIds, fieldNumber, allReminders, datedItems, removeFragment } from './model.js';
 import { defaultFragments } from './data/fragments.js';
+import { usedMedia } from './model.js';
+import { isImageData } from './services/media.js';
 import { replaceStateForTests, state } from './core/store.js';
 import { hasIcon } from './ui/icons.js';
 import { chunks } from './chunks/index.js';
@@ -75,7 +77,7 @@ test('i18n: Ukrainian plurals', [t('db.count', { count: 21 }), t('db.count', { c
 setLang('en');
 const old = normalize({ version: 1, schemas: [{ id: 's', icon: '⛽', fields: [] }, { id: 'u', icon: '?', fields: [] }], records: [], reminders: [] });
 test('migration: emoji icons become Material names', [old.schemas[0].icon, old.schemas[1].icon], ['local_gas_station', 'inventory_2']);
-test('migration: old data gets starter fragments', [old.version, old.fragments.length, old.schemas[0].fragments], [3, 3, []]);
+test('migration: old data gets starter fragments', [old.version, old.fragments.length, old.schemas[0].fragments], [4, 5, []]);
 test('icons: templates and chunks exist', [...defaultSchemas(), ...chunks.all()].map((x) => x.icon).filter((n) => !hasIcon(n)), []);
 
 // Stan tylko w pamięci — nic nie jest zapisywane.
@@ -102,7 +104,7 @@ test('undo: database returns with entries', snap(), before);
 
 // Fragmenty: sekcja i podtabela w bazie, przypomnienie dołączone do jednego wpisu.
 replaceStateForTests({
-  version: 3, schemas: [{ id: 'svc', name: 'Service', chunks: {}, fragments: ['fr_parts'], fields: [{ id: 'title', type: 'text', isTitle: true }] }],
+  version: 4, schemas: [{ id: 'svc', name: 'Service', chunks: {}, fragments: ['fr_parts'], fields: [{ id: 'title', type: 'text', isTitle: true }] }],
   fragments: defaultFragments(), reminders: [],
   records: [{
     id: 'a', schemaId: 'svc', values: { title: 'Toyota' }, fragments: ['reminders', 'fr_payment'],
@@ -119,9 +121,17 @@ test('fragments: sub-table column is summed', [fieldNumber(car, 't_sum'), fieldN
 test('fragments: plugged reminder reaches the lists', [allReminders().length, datedItems()[0]?.date], [1, '2027-01-05']);
 test('search: text inside a sub-table', searchItems('oil').map((x) => x.id), ['a']);
 const undoFragment = removeFragment('fr_parts');
-test('fragments: delete removes data everywhere', [state.fragments.length, state.schemas[0].fragments, car.chunkData.fr_parts], [2, [], undefined]);
+test('fragments: delete removes data everywhere', [state.fragments.length, state.schemas[0].fragments, car.chunkData.fr_parts], [4, [], undefined]);
 undoFragment();
-test('fragments: undo brings it back', [state.fragments.length, state.schemas[0].fragments, state.records[0].chunkData.fr_parts.length], [3, ['fr_parts'], 2]);
+test('fragments: undo brings it back', [state.fragments.length, state.schemas[0].fragments, state.records[0].chunkData.fr_parts.length], [5, ['fr_parts'], 2]);
+
+// Zdjęcia i rysunki
+const v3 = normalize({ version: 3, schemas: [], records: [], reminders: [], fragments: [{ id: 'mine', kind: 'table', fields: [] }] });
+test('migration: photo and drawing fragments are added', v3.fragments.map((f) => f.id), ['mine', 'fr_photos', 'fr_drawing']);
+car.chunkData.fr_photos = [{ id: 'p', media: 'm1', caption: 'Broken mirror' }];
+test('media: used images are collected', [...usedMedia([car])], ['m1']);
+test('search: photo caption', searchItems('mirror').map((x) => x.id), ['a']);
+test('media: only image data is accepted', [isImageData('data:image/png;base64,AAAA'), isImageData('data:text/html;base64,AAAA'), isImageData('javascript:alert(1)')], [true, false, false]);
 
 const failed = results.filter((r) => !r.ok).length;
 document.getElementById('out').textContent = `${results.length - failed} passed, ${failed} failed\n\n${results.map((r) => r.line).join('\n')}`;

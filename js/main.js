@@ -2,6 +2,8 @@
 
 import { startActions } from './core/actions.js';
 import { load, subscribe, onStorageError, onBeforeSave, commit } from './core/store.js';
+import { watchImages, cleanMedia } from './services/media.js';
+import { usedMedia } from './model.js';
 import { trackBackupAge } from './services/reminder-backup.js';
 import { loadStyles } from './ui/styles.js';
 import { searchView } from './views/search.js';
@@ -39,6 +41,8 @@ async function main() {
   if (trackBackupAge()) commit();
   rerender();
   startNavigation();
+  watchImages();
+  cleanMedia(usedMedia()).catch(console.error);
   startNotifications();
 
   // Po północy odświeżamy "dziś".

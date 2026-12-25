@@ -41,7 +41,7 @@ function list() {
       ${state.fragments.map((f) => html`<button type="button" class="db-card" data-action="fragment.edit" data-id="${f.id}">
         <span class="big-icon">${icon(f.icon)}</span>
         <b>${label(f)}</b>
-        <span class="hint">${t(`fragment.${f.kind}`)} · ${f.fields.map(label).join(', ')}</span>
+        <span class="hint">${t(`fragment.${f.kind}`)}${f.fields.length ? ` · ${f.fields.map(label).join(', ')}` : ''}</span>
       </button>`)}
       <button type="button" class="db-card new" data-action="fragment.new">
         <span class="big-icon">${icon('add')}</span><b>${t('fragment.newTitle')}</b>

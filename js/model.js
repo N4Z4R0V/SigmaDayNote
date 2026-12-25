@@ -39,6 +39,7 @@ export const customFragments = (record, schema) => activeFragmentIds(record, sch
 // Wiersze danych fragmentu: sekcja to jeden "wiersz", podtabela — wiele.
 export function fragmentRows(record, fragment) {
   const data = record.chunkData[fragment.id];
+  if (fragment.kind === 'photo' || fragment.kind === 'drawing') return [];
   if (fragment.kind === 'table') return (Array.isArray(data) ? data : []).map((row) => row.values);
   return data && !Array.isArray(data) ? [data] : [];
 }
@@ -54,6 +55,13 @@ export function fieldNumber(record, fieldId) {
 
 export const reminderChunk = (record, schema = getSchema(record.schemaId)) =>
   (schema && hasFragment(record, 'reminders', schema) ? record.chunkData.reminders || null : null);
+
+// Identyfikatory wszystkich obrazów użytych we wpisach.
+export const usedMedia = (records = state.records) => new Set(records
+  .flatMap((r) => Object.values(r.chunkData))
+  .flatMap((data) => (Array.isArray(data) ? data : []))
+  .map((item) => item.media)
+  .filter(Boolean));
 
 // Usuwa definicję fragmentu, odpina go od baz i wpisów, kasuje jego dane. Zwraca "cofnij".
 export function removeFragment(id) {
@@ -224,6 +232,7 @@ export function searchItems(query) {
       label(schema),
       ...schema.fields.map((f) => fieldTypes.get(f.type)?.format(f, r.values[f.id]) ?? ''),
       ...(r.chunkData.checklist || []).map((i) => i.text),
+      ...Object.values(r.chunkData).flatMap((d) => (Array.isArray(d) ? d.map((i) => i.caption || '') : [])),
       ...customFragments(r, schema).flatMap((fr) => [label(fr), ...fragmentRows(r, fr)
         .flatMap((values) => fr.fields.map((f) => fieldTypes.get(f.type)?.format(f, values[f.id]) ?? ''))]),
       ...reminderTexts(r.chunkData.reminders)

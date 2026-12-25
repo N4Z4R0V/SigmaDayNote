@@ -10,6 +10,9 @@ import { toDisplay } from '../core/formula.js';
 import { fieldTypes, formulaKey } from '../fields/index.js';
 import { customPanel, tableTotals } from '../chunks/custom.js';
 import { openFragmentBuilder } from './fragment-builder.js';
+import { isMediaKind, mediaViewer } from '../chunks/media.js';
+import { putMedia, getMedia, shrinkImage } from '../services/media.js';
+import { drawingView, startDrawing, drawingData, drawingChanged } from './drawing.js';
 import { chunks } from '../chunks/index.js';
 import { linksPanel } from '../chunks/links.js';
 import { reminderPanel } from '../chunks/reminders.js';
@@ -25,13 +28,26 @@ onModalClose(() => { draft = null; });
 const isDirty = () => !!draft && JSON.stringify(draft.data) !== draft.snapshot;
 const currentReminder = () => (draft.kind === 'reminder' ? draft.data : draft.data.chunkData.reminders);
 
-// picking: false | 'links' | 'fragment' — podstrona okna.
+// picking: false | 'links' | 'fragment' | 'media' | 'draw' — podstrona okna.
+// media: { frag, id } wskazuje oglądany lub edytowany obraz.
+const mediaItem = () => draft.data.chunkData[draft.media.frag]?.find((x) => x.id === draft.media.id);
+
+// Wyjście z płótna: wracamy do obrazu (przy edycji) albo do formularza.
+function closeCanvas() {
+  draft.picking = draft.media.id ? 'media' : false;
+  refresh();
+}
 function show() {
   openModal(view, {
-    isDirty,
-    depth: () => (draft?.picking ? 1 : 0),
+    // Niezapisany rysunek też się liczy przy zamykaniu okna.
+    isDirty: () => isDirty() || (draft?.picking === 'draw' && drawingChanged()),
+    depth: () => (draft?.picking ? (draft.picking === 'draw' && draft.media.id ? 2 : 1) : 0),
     onBack: () => {
       if (!draft?.picking) return false;
+      if (draft.picking === 'draw') {
+        if (!drawingChanged() || confirm(t('confirm.discard'))) closeCanvas();
+        return true;
+      }
       draft.picking = false;
       refresh();
       return true;
@@ -54,7 +70,7 @@ function initFragment(data, schema, id, date = '') {
   }
   const fragment = getFragment(id);
   if (!fragment) return;
-  data.chunkData[id] = fragment.kind === 'table' ? [] : defaults(fragment.fields, date);
+  data.chunkData[id] = fragment.kind === 'section' ? defaults(fragment.fields, date) : [];
 }
 
 function defaults(fields, date = '') {
@@ -127,6 +143,8 @@ function fragmentPanel(schema, id) {
 function view() {
   if (draft.picking === 'links') return pickerView();
   if (draft.picking === 'fragment') return fragmentPicker();
+  if (draft.picking === 'media') return mediaViewer(mediaItem(), getFragment(draft.media.frag).kind);
+  if (draft.picking === 'draw') return drawingView();
   if (draft.kind === 'reminder') {
     return html`
       <div class="modal-title">${icon('notifications')} ${t(draft.id ? 'rem.editTitle' : 'rem.newTitle')}</div>
@@ -251,6 +269,67 @@ on('table.remove', (el) => {
   toast(t('common.deleted'), { onUndo: () => { if (draft === source) { rows.splice(index, 0, removed); refresh(); } } });
 });
 
+// ---------- Zdjęcia i rysunki ----------
+
+on('media.add', async (el) => {
+  const source = draft;
+  const list = source.data.chunkData[el.dataset.frag];
+  const files = [...el.files];
+  el.value = '';
+  for (const file of files) {
+    try {
+      const id = uid();
+      await putMedia(id, await shrinkImage(file));
+      list.push({ id: uid(), media: id, caption: '' });
+    } catch (err) {
+      console.error(err);
+      toast(t('media.error'));
+    }
+    if (draft !== source) return; // okno zamknięte w trakcie
+  }
+  if (!source.picking) refresh();
+});
+on('media.open', (el) => {
+  draft.media = { frag: el.dataset.frag, id: el.dataset.id };
+  draft.picking = 'media';
+  refresh();
+});
+on('media.caption', (el) => { mediaItem().caption = el.value; });
+on('media.remove', () => {
+  const list = draft.data.chunkData[draft.media.frag];
+  const index = list.findIndex((x) => x.id === draft.media.id);
+  const [removed] = list.splice(index, 1);
+  const source = draft;
+  draft.picking = false;
+  refresh();
+  toast(t('common.deleted'), { onUndo: () => { if (draft === source) { list.splice(index, 0, removed); refresh(); } } });
+});
+async function openCanvas(item) {
+  const image = item ? await getMedia(item.media) : null;
+  draft.picking = 'draw';
+  refresh();
+  startDrawing(image);
+}
+on('media.draw', (el) => { draft.media = { frag: el.dataset.frag, id: null }; openCanvas(null); });
+on('media.edit', () => openCanvas(mediaItem()));
+on('draw.cancel', () => { if (!drawingChanged() || confirm(t('confirm.discard'))) closeCanvas(); });
+on('draw.save', async () => {
+  const source = draft;
+  if (!source.media.id && !drawingChanged()) return closeCanvas(); // pusta kartka
+  try {
+    const id = uid();
+    await putMedia(id, drawingData());
+    if (draft !== source) return;
+    // Nowy obraz dostaje nowy identyfikator, więc "Anuluj" wpisu zostawia stary rysunek.
+    if (source.media.id) mediaItem().media = id;
+    else source.data.chunkData[source.media.frag].push({ id: uid(), media: id, caption: '' });
+    closeCanvas();
+  } catch (err) {
+    console.error(err);
+    toast(t('media.error'));
+  }
+});
+
 on('fragment.pick', () => { draft.picking = 'fragment'; refresh(); });
 on('fragment.attach', (el) => { attachFragment(el.dataset.id); refresh(); });
 on('fragment.unplug', (el) => {
@@ -369,7 +448,7 @@ on('editor.save', () => {
   if (draft.kind === 'record') {
     for (const fragment of state.fragments) {
       const data = draft.data.chunkData[fragment.id];
-      if (data) (fragment.kind === 'table' ? data.map((r) => r.values) : [data]).forEach((v) => applyFormulas(fragment, v));
+      if (data && !isMediaKind(fragment.kind)) (fragment.kind === 'table' ? data.map((r) => r.values) : [data]).forEach((v) => applyFormulas(fragment, v));
     }
   }
   const index = list.findIndex((x) => x.id === draft.id);

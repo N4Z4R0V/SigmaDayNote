@@ -213,5 +213,18 @@
   .sheet-footer .btn-danger { @apply w-14 shrink-0; }
   .sheet-footer + .btn { @apply mt-7; }
 
+  /* Zdjęcia i rysunki */
+  .media-grid { @apply mb-2 grid grid-cols-3 gap-1.5; }
+  .media-item { @apply relative aspect-square overflow-hidden rounded-[10px] border border-line bg-app; }
+  .media-item img { @apply size-full object-cover; }
+  .media-item span { @apply absolute inset-x-0 bottom-0 truncate bg-black/65 px-1.5 py-0.5 text-[10px]; }
+  .media-full { @apply mb-3 max-h-[55dvh] w-full rounded-xl object-contain; }
+  .thumb { @apply size-11 rounded-lg border border-line object-cover; }
+  .draw-canvas { @apply mx-auto my-2 block aspect-[3/4] max-h-[56dvh] w-auto max-w-full touch-none rounded-xl border border-line bg-white; }
+  .swatch { @apply flex size-9 items-center justify-center rounded-full border-2 border-line; }
+  .swatch.eraser { @apply bg-surface-2; }
+  .swatch.active { @apply border-white ring-2 ring-accent; }
+  .pen-dot { @apply inline-block rounded-full bg-current; }
+
   .empty-box { @apply rounded-2xl border border-dashed border-line bg-surface px-4 py-6 text-center text-[13px] text-muted; }
 }

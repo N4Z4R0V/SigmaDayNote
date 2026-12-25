@@ -13,7 +13,7 @@ import { icon } from './icons.js';
 let draft = null;
 let lockFirst = false;
 
-export const ICONS = ['inventory_2', 'shopping_cart', 'local_gas_station', 'directions_car', 'medication', 'work', 'description', 'group', 'credit_card', 'home', 'flight', 'pets', 'check_box', 'notifications', 'calculate', 'sticky_note_2'];
+export const ICONS = ['inventory_2', 'shopping_cart', 'local_gas_station', 'directions_car', 'medication', 'work', 'description', 'group', 'credit_card', 'home', 'flight', 'pets', 'check_box', 'notifications', 'calculate', 'sticky_note_2', 'photo_camera', 'brush', 'image'];
 
 // Ręcznie wpisana nazwa zastępuje tłumaczoną nazwę z szablonu.
 export const rename = (obj, value) => { obj.name = value; delete obj.nameKey; };

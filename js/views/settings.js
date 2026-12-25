@@ -5,9 +5,10 @@ import { html } from '../core/dom.js';
 import { t, LOCALES, getLang, setLang } from '../core/i18n.js';
 import { state, commit, replaceState, freshState } from '../core/store.js';
 import { addSampleData } from '../data/sample.js';
-import { exportBackup, readBackup } from '../services/backup.js';
+import { exportBackup, readBackup, restoreMedia } from '../services/backup.js';
 import { requestPermission } from '../services/notifications.js';
 import { toast } from '../ui/toast.js';
+import { clearMedia } from '../services/media.js';
 import { icon } from '../ui/icons.js';
 import { formatDate } from '../core/dates.js';
 import { markBackedUp } from '../services/reminder-backup.js';
@@ -74,8 +75,9 @@ on('settings.import', async (el) => {
   el.value = '';
   if (!file) return;
   try {
-    const data = await readBackup(file);
+    const { data, media } = await readBackup(file);
     if (!confirm(t('confirm.import', { records: data.records.length, reminders: data.reminders.length }))) return;
+    await restoreMedia(media);
     state.settings = data.settings;
     markBackedUp(); // właśnie wczytana kopia istnieje w pliku
     await replaceState(data);
@@ -94,4 +96,5 @@ on('settings.reset', () => {
   if (!confirm(t('confirm.reset'))) return;
   const { lang, currency, wide } = state.settings;
   replaceState(freshState({ lang, currency, wide }));
+  clearMedia().catch(console.error);
 });

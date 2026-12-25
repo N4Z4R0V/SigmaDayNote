@@ -6,17 +6,31 @@ import { normalize } from '../core/migrations.js';
 import { label } from '../core/i18n.js';
 import { todayISO } from '../core/dates.js';
 import { fieldTypes } from '../fields/index.js';
-import { getSchema, getFragment, fragmentRows } from '../model.js';
+import { getSchema, getFragment, fragmentRows, usedMedia } from '../model.js';
+import { getMedia, putMedia, isImageData } from './media.js';
 import { download } from './download.js';
 
-export function exportBackup() {
+// Kopia zawiera dane i obrazy (pole "media").
+export async function exportBackup() {
+  const media = {};
+  for (const id of usedMedia()) {
+    const data = await getMedia(id);
+    if (data) media[id] = data;
+  }
   markBackedUp();
   commit();
-  download(`sigmadaynote-${todayISO()}.json`, JSON.stringify(state, null, 2), 'application/json');
+  download(`sigmadaynote-${todayISO()}.json`, JSON.stringify({ ...state, media }, null, 2), 'application/json');
 }
 
 export async function readBackup(file) {
-  return normalize(JSON.parse(await file.text()));
+  const json = JSON.parse(await file.text());
+  const data = normalize(json);
+  const media = Object.entries(json.media || {}).filter(([, value]) => isImageData(value));
+  return { data, media };
+}
+
+export async function restoreMedia(media) {
+  for (const [id, value] of media) await putMedia(id, value);
 }
 
 // Apostrof przed = + - @ chroni przed wykonaniem formuły po otwarciu w Excelu.
@@ -33,7 +47,7 @@ export function exportCsv(schemaId) {
   const cell = (f, values) => (f.type === 'select' ? fieldTypes.get('select').format(f, values[f.id]) : values[f.id]);
   const rows = [[
     ...schema.fields.map((f) => label(f)),
-    ...fragments.flatMap((fr) => (fr.kind === 'table' ? [label(fr)] : fr.fields.map((f) => `${label(fr)}: ${label(f)}`)))
+    ...fragments.flatMap((fr) => (fr.kind === 'section' ? fr.fields.map((f) => `${label(fr)}: ${label(f)}`) : [label(fr)]))
   ]];
   for (const r of state.records.filter((x) => x.schemaId === schemaId)) {
     rows.push([
@@ -41,6 +55,8 @@ export function exportCsv(schemaId) {
       ...fragments.flatMap((fr) => {
         const data = fragmentRows(r, fr);
         if (fr.kind === 'section') return fr.fields.map((f) => cell(f, data[0] || {}));
+        // Obrazów nie da się zapisać w CSV — podajemy ich liczbę.
+        if (fr.kind !== 'table') return [(r.chunkData[fr.id] || []).length];
         // Podtabela w jednej komórce: wiersze oddzielone " | ".
         return [data.map((values) => fr.fields.map((f) => cell(f, values) ?? '').join(', ')).join(' | ')];
       })

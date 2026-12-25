@@ -1,11 +1,19 @@
 // Startowe fragmenty. Użytkownik może je zmieniać, usuwać i tworzyć własne.
 //   kind 'section' - grupa pól
 //   kind 'table'   - podtabela: wiersze z własnymi kolumnami i formułami
+//   kind 'photo'   - zdjęcia z aparatu lub galerii
+//   kind 'drawing' - rysunki
 
 const field = (id, type, key, extra = {}) => ({ id, type, nameKey: `tpl.${key}`, ...extra });
 
+export const mediaFragments = () => [
+  { id: 'fr_photos', kind: 'photo', nameKey: 'tpl.photos', icon: 'photo_camera', fields: [] },
+  { id: 'fr_drawing', kind: 'drawing', nameKey: 'tpl.drawing', icon: 'brush', fields: [] }
+];
+
 export function defaultFragments() {
   return [
+    ...mediaFragments(),
     {
       id: 'fr_contact', kind: 'section', nameKey: 'tpl.contact', icon: 'group',
       fields: [field('c_name', 'text', 'person'), field('c_phone', 'text', 'phone'), field('c_email', 'text', 'email')]

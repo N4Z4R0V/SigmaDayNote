@@ -8,7 +8,7 @@ All HTML is built with the `html` template tag, which escapes every value. Keep 
 
 ```json
 {
-  "version": 3,
+  "version": 4,
   "fragments": [{ "id": "fr_parts", "kind": "table", "fields": [] }],
   "settings": { "lang": "en", "currency": "PLN", "wide": false },
   "schemas": [{ "id": "fuel", "nameKey": "tpl.fuel", "chunks": { "calendar": true }, "fields": [] }],
@@ -25,7 +25,9 @@ Template names use `nameKey` (translated); names typed by the user use `name`. F
 A database is a type of note. A fragment is a block plugged into it:
 
 - built-in behaviour (`js/chunks/index.js`): checklist, reminders, calendar, links;
-- user-defined (`state.fragments`): a **section** (group of fields) or a **sub-table** (rows with columns and formulas).
+- user-defined (`state.fragments`): a **section** (group of fields), a **sub-table** (rows with columns and formulas), **photos** or **drawings**.
+
+Images are kept in a separate IndexedDB (`js/services/media.js`); entries hold only their ids, backups include them in `media`, unused ones are removed at start.
 
 `schema.chunks` and `schema.fragments` apply to every entry of a database, `record.fragments` to one entry only. `activeFragmentIds()` in `js/model.js` joins them. Fragment data lives in `record.chunkData[fragmentId]`.
 `schema.chunkConfig[chunkId][part] = false` hides a part of a built-in fragment.
@@ -53,6 +55,6 @@ After adding a file, list it in `FILES` in `sw.js`. After a change, open `tests.
 
 ## Ideas for later
 
-- New fragment kinds (photo, drawing, map).
+- More fragment kinds (audio, files, map).
 - Automations (`if pills left <= 3, create a reminder`).
 - Telegram or server notifications; Capacitor wrapper for an `.apk`.

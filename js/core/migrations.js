@@ -2,9 +2,10 @@
 // 1) zwiększ DATA_VERSION, 2) dopisz funkcję MIGRATIONS[staraWersja].
 // Dzięki temu stare kopie zapasowe nadal się wczytają.
 
-import { defaultFragments } from '../data/fragments.js';
+import { defaultFragments, mediaFragments } from '../data/fragments.js';
 
-export const DATA_VERSION = 3;
+export const DATA_VERSION = 4;
+const KINDS = ['section', 'table', 'photo', 'drawing'];
 
 // Wersja 1 trzymała ikony baz jako emoji; od wersji 2 to nazwy ikon Material.
 const EMOJI_ICONS = {
@@ -20,7 +21,12 @@ const MIGRATIONS = {
     version: 2
   }),
   // Wersja 3 dodaje własne fragmenty użytkownika.
-  2: (data) => ({ ...data, fragments: defaultFragments(), version: 3 })
+  2: (data) => ({ ...data, fragments: defaultFragments().filter((f) => f.fields.length), version: 3 }),
+  // Wersja 4 dodaje fragmenty ze zdjęciami i rysunkami.
+  3: (data) => {
+    const own = data.fragments || [];
+    return { ...data, fragments: [...own, ...mediaFragments().filter((f) => !own.some((x) => x.id === f.id))], version: 4 };
+  }
 };
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -39,7 +45,7 @@ export function normalize(input) {
     version: DATA_VERSION,
     settings: { lang: 'en', currency: 'PLN', wide: false, ...(isObject(data.settings) ? data.settings : {}) },
     schemas: list(data.schemas).map((s) => ({ ...s, chunks: s.chunks || {}, fields: list(s.fields), fragments: s.fragments || [], chunkConfig: s.chunkConfig || {} })),
-    fragments: list(data.fragments).map((f) => ({ ...f, kind: f.kind === 'table' ? 'table' : 'section', fields: list(f.fields) })),
+    fragments: list(data.fragments).map((f) => ({ ...f, kind: KINDS.includes(f.kind) ? f.kind : 'section', fields: list(f.fields) })),
     records: list(data.records).map((r) => ({ ...r, values: r.values || {}, links: r.links || [], chunkData: r.chunkData || {}, fragments: r.fragments || [] })),
     reminders: list(data.reminders).map((r) => ({ ...r, title: String(r.title || ''), links: r.links || [], subtasks: r.subtasks || [], quickNotes: r.quickNotes || [] })),
     fired: isObject(data.fired) ? data.fired : {}
