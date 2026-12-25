@@ -41,10 +41,13 @@ function closeCanvas() {
   refresh();
 }
 function show() {
+  // trail: karty, z których tu weszliśmy — po zamknięciu wracamy do ostatniej.
+  const trail = draft.trail || [];
   openModal(view, {
+    after: trail.length ? () => openItem(trail.at(-1), { trail: trail.slice(0, -1) }) : null,
     // Niezapisany rysunek też się liczy przy zamykaniu okna.
     isDirty: () => isDirty() || (draft?.picking === 'draw' && drawingChanged()),
-    depth: () => (draft?.picking ? (draft.picking === 'draw' && draft.media.id ? 2 : 1) : 0),
+    depth: () => trail.length + (draft?.picking ? (draft.picking === 'draw' && draft.media.id ? 2 : 1) : 0),
     onBack: () => {
       if (!draft?.picking) return false;
       if (draft.picking === 'draw') {
@@ -81,19 +84,22 @@ function initFragment(data, schema, id, date = '') {
 function defaults(fields, date = '') {
   const values = {};
   for (const f of fields) {
-    // Daty w sekcjach i wierszach zostają puste — nie każda gwarancja zaczyna się dziś.
-    const value = f.type === 'date' ? undefined : fieldTypes.get(f.type)?.defaultValue?.(date, f);
+    // Daty w sekcjach i wierszach zostają puste — nie każda gwarancja zaczyna się dziś
+    // (chyba że pole ma "today", jak w historii kontaktów).
+    const value = f.type === 'date' && !f.today ? undefined : fieldTypes.get(f.type)?.defaultValue?.(date, f);
     if (value !== undefined) values[f.id] = value;
   }
   applyFormulas({ fields }, values);
   return values;
 }
 
-export function openReminder(id = null, { date = '', title = '', linkId = null } = {}) {
+export function openReminder(id = null, { date = '', title = '', linkId = null, trail = [], adopt = null } = {}) {
   const existing = id && getReminder(id);
   start({
     kind: 'reminder',
     id: existing ? id : null,
+    trail,
+    adopt,
     data: existing ? clone(existing) : {
       title, done: false, priority: 'P2', dueAt: date ? `${date}T12:00` : `${todayISO()}T18:00`,
       remindAt: '', repeat: 'none', subtasks: [], quickNotes: [], links: linkId ? [linkId] : []
@@ -101,7 +107,7 @@ export function openReminder(id = null, { date = '', title = '', linkId = null }
   });
 }
 
-export function openRecord(schemaId, id = null, { date = '' } = {}) {
+export function openRecord(schemaId, id = null, { date = '', trail = [], adopt = null } = {}) {
   const schema = getSchema(schemaId);
   if (!schema) return;
   const existing = id && getRecord(id);
@@ -115,14 +121,14 @@ export function openRecord(schemaId, id = null, { date = '' } = {}) {
   }
   for (const fragmentId of activeFragmentIds(data, schema)) initFragment(data, schema, fragmentId, date);
   applyFormulas(schema, data.values);
-  start({ kind: 'record', id: existing ? id : null, schemaId, data });
+  start({ kind: 'record', id: existing ? id : null, schemaId, data, trail, adopt });
 }
 
-export function openItem(id) {
+export function openItem(id, options = {}) {
   const info = findAny(id);
   if (!info) return;
-  if (info.kind === 'reminder') openReminder(id);
-  else openRecord(getRecord(id).schemaId, id);
+  if (info.kind === 'reminder') openReminder(id, options);
+  else openRecord(getRecord(id).schemaId, id, options);
 }
 
 // ---------- Rysowanie ----------
@@ -146,7 +152,9 @@ function fragmentPanel(schema, id) {
 }
 
 function view() {
-  if (draft.picking === 'links') return pickerView();
+  if (draft.picking === 'links') return pickerView('links');
+  if (draft.picking === 'contents') return pickerView('contents');
+  if (draft.picking === 'new') return newInside();
   if (draft.picking === 'fragment') return fragmentPicker();
   if (draft.picking === 'media') return mediaViewer(mediaItem(), getFragment(draft.media.frag).kind);
   if (draft.picking === 'draw') return drawingView();
@@ -185,14 +193,31 @@ function view() {
     ${footer()}`;
 }
 
-function pickerView() {
-  const taken = new Set([draft.id, ...draft.data.links]);
+function newInside() {
+  return html`
+    <div class="modal-title">${icon('add')} ${t('contents.new')}</div>
+    <div class="modal-sub">${t('contents.newHint')}</div>
+    <div class="action-grid">
+      <button type="button" class="action-tile featured" data-action="contents.create" data-id="">
+        <span class="big-icon">${icon('notifications')}</span>${t('common.reminder')}
+      </button>
+      ${state.schemas.map((s) => html`<button type="button" class="action-tile" data-action="contents.create" data-id="${s.id}">
+        <span class="big-icon">${icon(s.icon)}</span>${label(s)}
+      </button>`)}
+    </div>
+    <button type="button" class="btn btn-secondary" data-action="links.back">${icon('arrow_back')} ${t('common.back')}</button>`;
+}
+
+// target: 'links' (powiązanie) albo 'contents' (włożenie do karty).
+function pickerView(target) {
+  const list = target === 'links' ? draft.data.links : draft.data.chunkData.contents;
+  const taken = new Set([draft.id, ...list]);
   const items = [...state.records, ...state.reminders].filter((x) => !taken.has(x.id)).map((x) => findAny(x.id)).filter(Boolean);
   return html`
-    <div class="modal-title">${icon('link')} ${t('links.add')}</div>
+    <div class="modal-title">${icon('link')} ${t(target === 'links' ? 'links.add' : 'contents.attach')}</div>
     <div class="modal-sub">${t('links.pickHint')}</div>
     <div class="content" style="padding:0 0 14px">
-      ${items.length ? items.map((it) => html`<div class="card" data-action="links.attach" data-id="${it.id}">
+      ${items.length ? items.map((it) => html`<div class="card" data-action="${target}.attach" data-id="${it.id}">
         <div class="big-icon">${icon(it.icon)}</div>
         <div class="card-body"><div class="card-title">${it.title}</div><div class="hint">${it.typeName}</div></div>
       </div>`) : html`<div class="empty-box">${t('links.none')}</div>`}
@@ -513,11 +538,13 @@ on('cl.remove', (el) => removeFromChecklist((i) => i.id === el.dataset.id));
 on('cl.reset', () => changeChecklist((list) => list.map((i) => ({ ...i, done: false }))));
 on('cl.clear', () => removeFromChecklist((i) => i.done));
 
-on('editor.save', () => {
+// Zapisuje formularz (bez zamykania). Zwraca identyfikator albo null, gdy czegoś brakuje.
+function saveDraft() {
   const list = draft.kind === 'reminder' ? state.reminders : state.records;
-  if (draft.kind === 'reminder' && !draft.data.title.trim()) return toast(t('rem.needTitle'));
+  const fail = (key) => { toast(t(key)); return null; };
+  if (draft.kind === 'reminder' && !draft.data.title.trim()) return fail('rem.needTitle');
   const rem = currentReminder();
-  if (rem && signalIsLate(rem)) return toast(t('rem.signalLate'));
+  if (rem && signalIsLate(rem)) return fail('rem.signalLate');
   if (draft.kind === 'record') applyFormulas(getSchema(draft.schemaId), draft.data.values);
   // Zmiana definicji fragmentu mogła dodać formuły — przeliczamy przed zapisem.
   if (draft.kind === 'record') {
@@ -528,9 +555,46 @@ on('editor.save', () => {
   }
   const index = list.findIndex((x) => x.id === draft.id);
   if (index >= 0) list[index] = draft.data;
-  else list.unshift({ ...draft.data, id: uid() });
+  else {
+    draft.id = uid();
+    draft.data.id = draft.id;
+    list.unshift(draft.data);
+    // Utworzone z karty — od razu wkładamy do środka.
+    const card = draft.adopt && getRecord(draft.adopt);
+    if (card) (card.chunkData.contents ||= []).push(draft.id);
+  }
+  draft.snapshot = JSON.stringify(draft.data);
+  return draft.id;
+}
+
+on('editor.save', () => {
+  if (!saveDraft()) return;
   closeModal();
   commit();
+});
+
+// ---------- Zawartość karty ----------
+// Przed wejściem głębiej zapisujemy kartę, żeby nic nie przepadło.
+
+function leaveCard(open) {
+  const cardId = saveDraft();
+  if (!cardId) return;
+  const trail = [...(draft.trail || []), cardId];
+  commit();
+  open(trail);
+}
+on('contents.open', (el) => leaveCard((trail) => openItem(el.dataset.id, { trail })));
+on('contents.new', () => { draft.picking = 'new'; refresh(); });
+on('contents.create', (el) => leaveCard((trail) => {
+  const options = { trail, adopt: trail.at(-1) };
+  if (el.dataset.id) openRecord(el.dataset.id, null, options);
+  else openReminder(null, options);
+}));
+on('contents.pick', () => { draft.picking = 'contents'; refresh(); });
+on('contents.attach', (el) => { draft.data.chunkData.contents.push(el.dataset.id); draft.picking = false; refresh(); });
+on('contents.remove', (el) => {
+  draft.data.chunkData.contents = draft.data.chunkData.contents.filter((x) => x !== el.dataset.id);
+  refresh();
 });
 
 on('editor.delete', () => {

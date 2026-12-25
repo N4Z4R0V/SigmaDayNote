@@ -16,10 +16,21 @@ export const forecastFragments = () => [
   { id: 'fr_cycle', kind: 'cycle', nameKey: 'tpl.cycle', icon: 'repeat', fields: [] }
 ];
 
+// Historia kontaktów do kart (CRM).
+export const historyFragments = () => [{
+  id: 'fr_history', kind: 'table', nameKey: 'tpl.history', icon: 'schedule', checkable: false,
+  fields: [
+    field('h_date', 'date', 'date', { today: true }),
+    field('h_type', 'select', 'contactType', { options: ['call', 'meeting', 'message', 'note'].map((id) => ({ id, nameKey: `tpl.${id}` })) }),
+    field('h_text', 'text', 'whatHappened')
+  ]
+}];
+
 export function defaultFragments() {
   return [
     ...forecastFragments(),
     ...mediaFragments(),
+    ...historyFragments(),
     {
       id: 'fr_contact', kind: 'section', nameKey: 'tpl.contact', icon: 'group',
       fields: [field('c_name', 'text', 'person'), field('c_phone', 'text', 'phone'), field('c_email', 'text', 'email')]

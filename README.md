@@ -28,7 +28,7 @@ Then open http://localhost:8080. Tests: http://localhost:8080/tests.html.
 |---|---|
 | `js/core/` | storage, data versions, i18n, dates, safe formula parser, events |
 | `js/fields/` | field types of the database builder |
-| `js/chunks/` | behaviour modules: checklist, reminders, calendar, links |
+| `js/chunks/` | behaviour modules: checklist, reminders, calendar, links, card contents (CRM cards) |
 | `js/views/` | screens |
 | `js/ui/` | app shell, editor, database builder, modal |
 | `js/services/` | notifications, backup/CSV, `.ics` export |

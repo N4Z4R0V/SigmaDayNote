@@ -2,9 +2,10 @@
 // 1) zwiększ DATA_VERSION, 2) dopisz funkcję MIGRATIONS[staraWersja].
 // Dzięki temu stare kopie zapasowe nadal się wczytają.
 
-import { defaultFragments, mediaFragments, forecastFragments } from '../data/fragments.js';
+import { defaultFragments, mediaFragments, forecastFragments, historyFragments } from '../data/fragments.js';
+import { cardSchema } from '../data/templates.js';
 
-export const DATA_VERSION = 5;
+export const DATA_VERSION = 6;
 const KINDS = ['section', 'table', 'photo', 'drawing', 'stock', 'cycle'];
 
 const addFragments = (data, extra, version) => {
@@ -30,7 +31,12 @@ const MIGRATIONS = {
   // Wersja 4 dodaje fragmenty ze zdjęciami i rysunkami.
   3: (data) => addFragments(data, mediaFragments(), 4),
   // Wersja 5 dodaje "Zapas" i "Cykl".
-  4: (data) => addFragments(data, forecastFragments(), 5)
+  4: (data) => addFragments(data, forecastFragments(), 5),
+  // Wersja 6 dodaje karty strategiczne i historię kontaktów.
+  5: (data) => {
+    const schemas = data.schemas.some((s) => s?.id === 'card') ? data.schemas : [...data.schemas, cardSchema()];
+    return addFragments({ ...data, schemas }, historyFragments(), 6);
+  }
 };
 
 const isObject = (v) => v !== null && typeof v === 'object' && !Array.isArray(v);

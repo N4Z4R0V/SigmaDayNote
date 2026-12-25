@@ -79,7 +79,7 @@ test('i18n: Ukrainian plurals', [t('db.count', { count: 21 }), t('db.count', { c
 setLang('en');
 const old = normalize({ version: 1, schemas: [{ id: 's', icon: '⛽', fields: [] }, { id: 'u', icon: '?', fields: [] }], records: [], reminders: [] });
 test('migration: emoji icons become Material names', [old.schemas[0].icon, old.schemas[1].icon], ['local_gas_station', 'inventory_2']);
-test('migration: old data gets starter fragments', [old.version, old.fragments.length, old.schemas[0].fragments], [5, 7, []]);
+test('migration: old data gets starter fragments', [old.version, old.fragments.length, old.schemas[0].fragments], [6, 8, []]);
 test('icons: templates and chunks exist', [...defaultSchemas(), ...chunks.all()].map((x) => x.icon).filter((n) => !hasIcon(n)), []);
 
 // Stan tylko w pamięci — nic nie jest zapisywane.
@@ -97,7 +97,7 @@ test('search: ignores case and Polish accents', [ids('zolw KARMA'), fold('Ї й'
 const snap = () => [state.records.map((r) => r.id), state.reminders.map((r) => r.links), state.records.at(-1).links, state.schemas.length];
 const before = snap();
 const undoItem = removeItem('r2');
-test('delete: removes item and links to it', snap(), [['r1', 'r3'], [[]], [], 5]);
+test('delete: removes item and links to it', snap(), [['r1', 'r3'], [[]], [], 6]);
 undoItem();
 test('undo: item returns to its place with links', snap(), before);
 const undoDb = removeSchema('notes');
@@ -123,13 +123,13 @@ test('fragments: sub-table column is summed', [fieldNumber(car, 't_sum'), fieldN
 test('fragments: plugged reminder reaches the lists', [allReminders().length, datedItems()[0]?.date], [1, '2027-01-05']);
 test('search: text inside a sub-table', searchItems('oil').map((x) => x.id), ['a']);
 const undoFragment = removeFragment('fr_parts');
-test('fragments: delete removes data everywhere', [state.fragments.length, state.schemas[0].fragments, car.chunkData.fr_parts], [6, [], undefined]);
+test('fragments: delete removes data everywhere', [state.fragments.length, state.schemas[0].fragments, car.chunkData.fr_parts], [7, [], undefined]);
 undoFragment();
-test('fragments: undo brings it back', [state.fragments.length, state.schemas[0].fragments, state.records[0].chunkData.fr_parts.length], [7, ['fr_parts'], 2]);
+test('fragments: undo brings it back', [state.fragments.length, state.schemas[0].fragments, state.records[0].chunkData.fr_parts.length], [8, ['fr_parts'], 2]);
 
 // Zdjęcia i rysunki
 const v3 = normalize({ version: 3, schemas: [], records: [], reminders: [], fragments: [{ id: 'mine', kind: 'table', fields: [] }] });
-test('migration: photo and drawing fragments are added', v3.fragments.map((f) => f.id), ['mine', 'fr_photos', 'fr_drawing', 'fr_stock', 'fr_cycle']);
+test('migration: photo and drawing fragments are added', v3.fragments.map((f) => f.id), ['mine', 'fr_photos', 'fr_drawing', 'fr_stock', 'fr_cycle', 'fr_history']);
 car.chunkData.fr_photos = [{ id: 'p', media: 'm1', caption: 'Broken mirror' }];
 test('media: used images are collected', [...usedMedia([car])], ['m1']);
 test('search: photo caption', searchItems('mirror').map((x) => x.id), ['a']);
@@ -165,7 +165,7 @@ test('filter: overdue skips done', pass({ period: 'overdue' }, { ...facts, date:
 test('filter: groups combine', [pass({ sources: ['notes'], prios: ['P1'], flags: ['links'] }), pass({ sources: ['fuel'] }), pass({ flags: ['links', 'photo'] }), pass({ status: 'done' })], [true, false, false, false]);
 
 // Przywracanie domyślnych
-replaceStateForTests({ version: 5, settings: {}, records: [{ id: 'x', schemaId: 'notes', values: { title: 'keep' } }], reminders: [],
+replaceStateForTests({ version: 6, settings: {}, records: [{ id: 'x', schemaId: 'notes', values: { title: 'keep' } }], reminders: [],
   schemas: [{ id: 'notes', name: 'Changed', fields: [], fragments: ['mine'] }, { id: 'own', name: 'Own', fields: [] }],
   fragments: [{ id: 'mine', kind: 'section', name: 'Mine', fields: [] }] });
 const undoDefaults = restoreDefaults();
@@ -174,6 +174,18 @@ test('defaults: built-in is reset, own stays, deleted come back', [notes.name, n
   [undefined, ['mine'], defaultSchemas().length + 1, true, 1]);
 undoDefaults();
 test('defaults: undo', [state.schemas.length, state.schemas[0].name], [2, 'Changed']);
+
+// Karty strategiczne
+const upgraded = normalize({ version: 5, schemas: [{ id: 'own', fields: [] }], fragments: [], records: [], reminders: [] });
+test('migration: card database and history are added', [upgraded.schemas.map((s) => s.id), upgraded.fragments.map((f) => f.id)], [['own', 'card'], ['fr_history']]);
+replaceStateForTests({
+  version: 6, schemas: defaultSchemas(), fragments: defaultFragments(), reminders: [{ id: 'm1', title: 'Call', links: [] }],
+  records: [{ id: 'c1', schemaId: 'card', values: { title: 'ACME' }, chunkData: { contents: ['m1'] } }]
+});
+const undoInside = removeItem('m1');
+test('card: deleted item leaves the card', state.records[0].chunkData.contents, []);
+undoInside();
+test('card: undo puts it back inside', state.records[0].chunkData.contents, ['m1']);
 
 const failed = results.filter((r) => !r.ok).length;
 document.getElementById('out').textContent = `${results.length - failed} passed, ${failed} failed\n\n${results.map((r) => r.line).join('\n')}`;

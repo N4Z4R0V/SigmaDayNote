@@ -5,6 +5,22 @@ const field = (id, type, key, extra = {}) => ({ id, type, nameKey: `tpl.${key}`,
 const opt = (id, key) => ({ id, nameKey: `tpl.${key}` });
 const named = (id, name) => ({ id, name });
 
+// Karta strategiczna (CRM): klient, projekt albo cel ze wszystkim w środku.
+export const cardSchema = () => ({
+  id: 'card', nameKey: 'tpl.card', icon: 'group', color: '#ec4899',
+  chunks: { contents: true, calendar: true, links: true },
+  fragments: ['fr_history'],
+  fields: [
+    field('title', 'text', 'cardName'),
+    field('card_kind', 'select', 'cardKind', { options: [opt('client', 'client'), opt('project', 'project'), opt('goal', 'goal')] }),
+    field('card_status', 'select', 'cardStatus', { options: [opt('new', 'stNew'), opt('active', 'stActive'), opt('waiting', 'stWaiting'), opt('won', 'stWon'), opt('closed', 'stClosed')] }),
+    field('card_phone', 'text', 'phone'),
+    field('card_email', 'text', 'email'),
+    field('card_value', 'money', 'cardValue'),
+    field('card_note', 'textarea', 'cardNote')
+  ]
+});
+
 export function defaultSchemas() {
   return [
     {
@@ -62,6 +78,7 @@ export function defaultSchemas() {
         field('cat', 'select', 'folder', { options: [opt('car', 'car'), opt('home', 'home'), opt('ideas', 'ideas'), opt('work', 'workFolder'), opt('people', 'people')] }),
         field('body', 'textarea', 'body')
       ]
-    }
+    },
+    cardSchema()
   ];
 }

@@ -13,6 +13,7 @@ import { todayISO } from '../core/dates.js';
 import { checklistPanel } from './checklist.js';
 import { reminderPanel } from './reminders.js';
 import { linksPanel } from './links.js';
+import { contentsPanel } from './contents.js';
 import { checklistStats } from '../model.js';
 import { formatMoney } from '../fields/index.js';
 import { icon } from '../ui/icons.js';
@@ -46,6 +47,15 @@ chunks.register({
 // Chunk kalendarza nie ma własnego panelu: datedItems() w model.js
 // pokazuje daty takich baz w Kalendarzu i Wydarzeniach.
 chunks.register({ id: 'calendar', icon: 'calendar_month' });
+
+chunks.register({
+  id: 'contents',
+  icon: 'folder_copy',
+  init: () => [],
+  panel: (draft) => contentsPanel(draft.data.chunkData.contents),
+  badges: (record) => (record.chunkData.contents?.length
+    ? html`<span class="mini-badge link">${icon('folder_copy')} ${record.chunkData.contents.length}</span>` : '')
+});
 
 chunks.register({
   id: 'links',

@@ -207,13 +207,17 @@ function unlink(ids) {
   const touched = [];
   for (const x of [...state.records, ...state.reminders]) {
     const lost = x.links.filter((l) => ids.has(l));
-    if (!lost.length) continue;
+    const inside = (x.chunkData?.contents || []).filter((l) => ids.has(l)); // zawartość kart
+    if (!lost.length && !inside.length) continue;
     x.links = x.links.filter((l) => !ids.has(l));
-    touched.push({ id: x.id, lost });
+    if (inside.length) x.chunkData.contents = x.chunkData.contents.filter((l) => !ids.has(l));
+    touched.push({ id: x.id, lost, inside });
   }
-  return () => touched.forEach(({ id, lost }) => {
+  return () => touched.forEach(({ id, lost, inside }) => {
     const x = getRecord(id) || getReminder(id);
-    if (x) x.links = [...new Set([...x.links, ...lost])];
+    if (!x) return;
+    x.links = [...new Set([...x.links, ...lost])];
+    if (inside.length) x.chunkData.contents = [...new Set([...(x.chunkData.contents || []), ...inside])];
   });
 }
 

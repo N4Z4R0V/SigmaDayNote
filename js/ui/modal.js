@@ -13,8 +13,9 @@ let current = null;
 const backdrop = () => $('#modalBackdrop');
 const sheet = () => $('#modalSheet');
 
-export function openModal(render, { isDirty = () => false, onBack = () => false, depth = () => 0 } = {}) {
-  current = { render, isDirty, onBack, depth };
+// after()   - co zrobić po zamknięciu (np. wrócić do karty)
+export function openModal(render, { isDirty = () => false, onBack = () => false, depth = () => 0, after = null } = {}) {
+  current = { render, isDirty, onBack, depth, after };
   sheet().innerHTML = render();
   sheet().scrollTop = 0;
   backdrop().classList.add('open');
@@ -36,10 +37,12 @@ const closeListeners = new Set();
 export const onModalClose = (fn) => closeListeners.add(fn);
 
 export function closeModal() {
+  const after = current?.after;
   closeListeners.forEach((fn) => fn());
   current = null;
   backdrop().classList.remove('open');
   sheet().innerHTML = '';
+  after?.();
 }
 
 // Zwraca false, gdy użytkownik nie chce porzucać niezapisanych zmian.

@@ -28,6 +28,10 @@ Po minucie lub dwóch nowa wersja jest na GitHub Pages.
 
 ## Dane
 
+## Karty strategiczne (CRM)
+
+„+” → „Karty strategiczne”: klient, projekt lub cel w jednym miejscu. Karta ma dane kontaktowe, status, historię kontaktów i „Zawartość karty” — przypomnienia, wpisy i formularze z dowolnej bazy. „Nowy w karcie” tworzy je od razu w środku, „Dodaj istniejący” wkłada to, co już masz. Zawartość można też dołączyć jako fragment do każdego innego wpisu.
+
 ## Bazy i fragmenty
 
 Baza to rodzaj notatki (np. Tankowanie). Fragment to klocek, który do niej podłączasz: wbudowany (checklista, przypomnienie, kalendarz, powiązania) albo własny — sekcja pól, podtabela z formułami, zdjęcia, rysunki, „Zapas” (kiedy się skończy) lub „Cykl” (następny termin co X czasu lub km). Własne bazy i fragmenty tworzysz w Ustawienia → „Bazy i fragmenty” (tam też przywrócisz domyślne). Wszystkie notatki są w zakładce „Wpisy”, a zakładki mają wspólny pasek filtrów. Kopię można trzymać na Dysku Google — zobacz [docs/GOOGLE-DRIVE.md](docs/GOOGLE-DRIVE.md). W każdym wpisie możesz też dodać fragment tylko do niego.
