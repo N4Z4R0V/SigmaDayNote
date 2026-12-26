@@ -3,7 +3,7 @@
 import { todayISO, diffDays } from './dates.js';
 
 export const PERIODS = ['all', 'today', 'tomorrow', 'next3', 'week', 'month', 'overdue', 'nodate', 'custom'];
-export const FLAGS = ['links', 'photo', 'repeat', 'notify', 'checklist', 'standard'];
+export const FLAGS = ['links', 'photo', 'repeat', 'notify', 'checklist'];
 export const SORTS = ['newest', 'date', 'title'];
 
 export const emptyFilter = () => ({ q: '', period: 'all', from: '', to: '', sources: [], prios: [], status: '', flags: [], sort: 'newest' });

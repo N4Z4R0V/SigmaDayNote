@@ -18,10 +18,8 @@ import { statusText } from '../chunks/forecast.js';
 import { chunks } from '../chunks/index.js';
 import { linksPanel } from '../chunks/links.js';
 import { reminderPanel, signalIsLate } from '../chunks/reminders.js';
-import { uid, clone, getSchema, getFragment, activeFragmentIds, getRecord, getReminder, recordTitle, applyFormulas, removeItem, findAny, isTemplateItem } from '../model.js';
+import { uid, clone, getSchema, getFragment, activeFragmentIds, getRecord, getReminder, recordTitle, applyFormulas, removeItem, findAny } from '../model.js';
 import { downloadIcs, canExportIcs } from '../services/ics.js';
-import { parts, defaultPick, buildStandard, buildFromStandard, addTree } from '../services/standard.js';
-import { printTree } from '../services/print.js';
 import { openModal, refresh, closeModal, requestClose, canLeave, onModalClose } from './modal.js';
 import { ask } from './picker.js';
 import { toast } from './toast.js';
@@ -157,7 +155,6 @@ function view() {
   if (draft.picking === 'links') return pickerView('links');
   if (draft.picking === 'contents') return pickerView('contents');
   if (draft.picking === 'new') return newInside();
-  if (draft.picking === 'standard') return standardView();
   if (draft.picking === 'fragment') return fragmentPicker();
   if (draft.picking === 'media') return mediaViewer(mediaItem(), getFragment(draft.media.frag).kind);
   if (draft.picking === 'draw') return drawingView();
@@ -183,18 +180,12 @@ function view() {
   return html`
     <div class="modal-title">${icon(schema.icon)} ${t(draft.id ? 'record.edit' : 'record.new')}: ${label(schema)}</div>
     <div class="modal-sub row">${names.length ? names.map((x) => html`<span class="inline-item">${icon(x.icon)} ${x.name}</span>`) : t('record.dataOnly')}</div>
-    ${draft.data.standard ? html`<div class="status-box ok">${icon('save')} ${t('std.badge')}
-      <button type="button" class="btn btn-primary mt-2" data-action="standard.use" data-id="${draft.id}">${icon('add')} ${t('std.use')}</button>
-    </div>` : ''}
     ${fields}
     ${schema.fields.filter((f) => f.type === 'formula').map((f) =>
       html`<div class="hint">${icon('calculate')} ${label(f)} = ${toDisplay(f.formula, schema.fields, label)}</div>`)}
     ${active.map((id) => fragmentPanel(schema, id))}
     <div class="form-group">
       <button type="button" class="icon-pill-btn accent full" data-action="fragment.pick">${icon('extension')} ${t('fragment.plug')}</button>
-    </div>
-    <div class="form-group">
-      <button type="button" class="icon-pill-btn full" data-action="standard.open">${icon('file_download')} ${t('std.button')}</button>
     </div>
     ${!active.includes('reminders') && draft.id ? html`<div class="form-group">
       <button type="button" class="icon-pill-btn full" data-action="editor.spawnReminder">${icon('notifications')} ${t('record.spawnReminder')}</button>
@@ -217,32 +208,11 @@ function newInside() {
     <button type="button" class="btn btn-secondary" data-action="links.back">${icon('arrow_back')} ${t('common.back')}</button>`;
 }
 
-function standardView() {
-  const { name, picked } = draft.std;
-  return html`
-    <div class="modal-title">${icon('file_download')} ${t('std.title')}</div>
-    <div class="modal-sub">${t('std.hint')}</div>
-    <div class="form-group">
-      <label class="form-label" for="stdName">${t('std.name')}</label>
-      <input class="form-input" id="stdName" value="${name}" placeholder="${t('std.nameHint')}" data-input="standard.name">
-    </div>
-    <div class="form-group">
-      <span class="form-label">${t('std.include')}</span>
-      ${parts(draft.data).map((p) => html`<label class="chunk-toggle">
-        <span class="name">${icon(p.icon)} ${p.name}</span>
-        <input type="checkbox" ${picked.includes(p.key) ? 'checked' : ''} data-change="standard.part" data-key="${p.key}">
-      </label>`)}
-    </div>
-    <button type="button" class="btn btn-primary" data-action="standard.pdf">${icon('file_download')} ${t('std.pdf')}</button>
-    ${draft.data.standard ? '' : html`<button type="button" class="btn btn-secondary" data-action="standard.save">${icon('save')} ${t('std.save')}</button>`}
-    <button type="button" class="btn btn-secondary" data-action="links.back">${icon('arrow_back')} ${t('common.back')}</button>`;
-}
-
 // target: 'links' (powiązanie) albo 'contents' (włożenie do karty).
 function pickerView(target) {
   const list = target === 'links' ? draft.data.links : draft.data.chunkData.contents;
   const taken = new Set([draft.id, ...list]);
-  const items = [...state.records, ...state.reminders].filter((x) => !taken.has(x.id) && !isTemplateItem(x)).map((x) => findAny(x.id)).filter(Boolean);
+  const items = [...state.records, ...state.reminders].filter((x) => !taken.has(x.id)).map((x) => findAny(x.id)).filter(Boolean);
   return html`
     <div class="modal-title">${icon('link')} ${t(target === 'links' ? 'links.add' : 'contents.attach')}</div>
     <div class="modal-sub">${t('links.pickHint')}</div>
@@ -591,10 +561,7 @@ function saveDraft() {
     list.unshift(draft.data);
     // Utworzone z karty — od razu wkładamy do środka.
     const card = draft.adopt && getRecord(draft.adopt);
-    if (card) {
-      (card.chunkData.contents ||= []).push(draft.id);
-      if (card.standard || card.part) draft.data.part = true;
-    }
+    if (card) (card.chunkData.contents ||= []).push(draft.id);
   }
   draft.snapshot = JSON.stringify(draft.data);
   return draft.id;
@@ -628,51 +595,6 @@ on('contents.attach', (el) => { draft.data.chunkData.contents.push(el.dataset.id
 on('contents.remove', (el) => {
   draft.data.chunkData.contents = draft.data.chunkData.contents.filter((x) => x !== el.dataset.id);
   refresh();
-});
-
-// ---------- Projekt standardowy i PDF ----------
-
-on('standard.open', () => {
-  if (!saveDraft()) return;
-  commit();
-  const ready = draft.data.standard;
-  draft.std = {
-    name: ready ? recordTitle(draft.data) : '',
-    picked: ready ? parts(draft.data).map((p) => p.key) : defaultPick(draft.data)
-  };
-  draft.picking = 'standard';
-  refresh();
-});
-on('standard.name', (el) => { draft.std.name = el.value; });
-on('standard.part', (el) => {
-  const { key } = el.dataset;
-  draft.std.picked = el.checked ? [...draft.std.picked, key] : draft.std.picked.filter((x) => x !== key);
-});
-function standardTree() {
-  const name = draft.std.name.trim();
-  if (!name) { toast(t('std.needName')); return null; }
-  return buildStandard(draft.id, name, draft.std.picked);
-}
-on('standard.pdf', () => {
-  const tree = standardTree();
-  if (tree) printTree(tree).catch((err) => { console.error(err); toast(t('std.error')); });
-});
-on('standard.save', () => {
-  const tree = standardTree();
-  if (!tree) return;
-  addTree(tree);
-  commit();
-  draft.picking = false;
-  refresh();
-  toast(t('std.saved'));
-});
-on('standard.use', async (el) => {
-  if (!(await canLeave())) return;
-  const id = addTree(buildFromStandard(el.dataset.id));
-  commit();
-  closeModal();
-  openItem(id);
-  toast(t('std.created'));
 });
 
 on('editor.delete', () => {

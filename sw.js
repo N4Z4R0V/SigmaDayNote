@@ -2,7 +2,7 @@
 // a bez internetu — kopia z pamięci podręcznej.
 // Dodajesz nowy plik? Dopisz go do FILES.
 
-const CACHE = 'sigmadaynote-v12';
+const CACHE = 'sigmadaynote-v13';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest',
   'css/app.css', 'js/vendor/tailwind.js',
@@ -15,7 +15,7 @@ const FILES = [
   'js/chunks/index.js', 'js/chunks/checklist.js', 'js/chunks/contents.js', 'js/chunks/custom.js', 'js/chunks/forecast.js', 'js/chunks/media.js', 'js/chunks/links.js', 'js/chunks/reminders.js',
   'js/ui/add-menu.js', 'js/ui/back.js', 'js/ui/field-editor.js', 'js/ui/fragment-builder.js', 'js/ui/drawing.js', 'js/ui/picker.js', 'js/ui/datepicker.js', 'js/ui/filters.js', 'js/ui/app.js', 'js/ui/builder.js', 'js/ui/editor.js', 'js/ui/icons.js', 'js/ui/modal.js', 'js/ui/styles.js', 'js/ui/toast.js',
   'js/views/calendar.js', 'js/views/databases.js', 'js/views/entries.js', 'js/views/events.js', 'js/views/reminders.js', 'js/views/settings.js',
-  'js/services/backup.js', 'js/services/download.js', 'js/services/drive.js', 'js/services/ics.js', 'js/services/notifications.js', 'js/services/media.js', 'js/services/reminder-backup.js', 'js/services/standard.js', 'js/services/print.js',
+  'js/services/backup.js', 'js/services/download.js', 'js/services/drive.js', 'js/services/ics.js', 'js/services/notifications.js', 'js/services/media.js', 'js/services/reminder-backup.js',
   'js/locales/en.js', 'js/locales/pl.js', 'js/locales/uk.js'
 ];
 

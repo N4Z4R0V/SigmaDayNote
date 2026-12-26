@@ -3,7 +3,7 @@
 import { html } from '../core/dom.js';
 import { t } from '../core/i18n.js';
 import { state } from '../core/store.js';
-import { allReminders, getSchema, createdAt, itemFacts, findAny, isTemplateItem } from '../model.js';
+import { allReminders, getSchema, createdAt, itemFacts, findAny } from '../model.js';
 import { filterBar, filterOf, matcher, isFiltering } from '../ui/filters.js';
 import { recordCard } from './databases.js';
 import { reminderCard } from './reminders.js';
@@ -12,8 +12,7 @@ function feed() {
   const match = matcher('entries');
   const { sort } = filterOf('entries');
   const items = [...state.records.filter((r) => getSchema(r.schemaId)), ...state.reminders]
-    // Elementy wzoru widać tylko wewnątrz niego.
-    .filter((x) => (x.standard || !isTemplateItem(x)) && match(x.id))
+    .filter((x) => match(x.id))
     .map((x) => ({ x, date: itemFacts(x.id).date, title: findAny(x.id).title, created: createdAt(x.id) }));
   items.sort((a, b) => {
     if (sort === 'title') return a.title.localeCompare(b.title);
@@ -22,7 +21,7 @@ function feed() {
   });
   if (!items.length) return html`<div class="empty-box">${t(isFiltering('entries') ? 'filter.nothing' : 'entries.empty')}</div>`;
   const reminders = new Map(allReminders().map((r) => [r.id, r]));
-  return html`${items.map(({ x }) => (x.schemaId ? recordCard(x, getSchema(x.schemaId)) : reminders.has(x.id) ? reminderCard(reminders.get(x.id)) : ''))}`;
+  return html`${items.map(({ x }) => (x.schemaId ? recordCard(x, getSchema(x.schemaId)) : reminderCard(reminders.get(x.id))))}`;
 }
 
 export const entriesView = {
