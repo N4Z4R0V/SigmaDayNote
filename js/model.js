@@ -16,8 +16,15 @@ export const getSchema = (id) => state.schemas.find((s) => s.id === id);
 export const getRecord = (id) => state.records.find((r) => r.id === id);
 export const getReminder = (id) => state.reminders.find((r) => r.id === id);
 
+export const titleField = (schema) => schema?.fields.find((x) => x.isTitle) || schema?.fields[0];
+
+// Wzory i ich elementy nie są zadaniami. Element wzoru wyjęty z niego znów jest zwykłym wpisem.
+export const isTemplateItem = (x) => !!x.standard
+  || (!!x.part && state.records.some((r) => r.chunkData.contents?.includes(x.id)));
+
 export function recordTitle(record, schema = getSchema(record.schemaId)) {
-  const f = schema?.fields.find((x) => x.isTitle) || schema?.fields[0];
+  if (record.standardName) return record.standardName;
+  const f = titleField(schema);
   const text = f ? (fieldTypes.get(f.type)?.format(f, record.values[f.id]) ?? '') : '';
   if (text) return text;
   // Bez tytułu (np. tankowanie bez nazwy auta) pokazujemy datę wpisu.
@@ -131,12 +138,12 @@ export function findAny(id) {
 
 // Lista główna: samodzielne przypomnienia + wpisy z baz z włączonym chunkiem.
 export function allReminders() {
-  const own = state.reminders.map((r) => ({
+  const own = state.reminders.filter((r) => !isTemplateItem(r)).map((r) => ({
     kind: 'reminder', id: r.id, title: r.title, tag: t('common.reminder'), icon: 'notifications', rem: r, links: r.links
   }));
   const fromDb = state.records.flatMap((r) => {
     const s = getSchema(r.schemaId);
-    const rem = s && reminderChunk(r, s);
+    const rem = s && !isTemplateItem(r) && reminderChunk(r, s);
     return rem ? [{ kind: 'record', id: r.id, title: recordTitle(r, s), tag: label(s), icon: s.icon, rem, links: r.links }] : [];
   });
   return [...own, ...fromDb];
@@ -162,11 +169,11 @@ export const alerts = () => forecasts().filter((x) => x.status.level !== 'ok')
 // Wszystko, co ma datę — dla Wydarzeń i Kalendarza.
 export function datedItems({ done = false } = {}) {
   const items = state.reminders
-    .filter((r) => r.dueAt && (done || !r.done))
+    .filter((r) => r.dueAt && (done || !r.done) && !isTemplateItem(r))
     .map((r) => ({ kind: 'reminder', id: r.id, title: r.title, sub: t('common.reminder'), icon: 'notifications', color: '#ef4444', date: r.dueAt.slice(0, 10) }));
   for (const r of state.records) {
     const s = getSchema(r.schemaId);
-    if (!s || (!done && reminderChunk(r, s)?.done)) continue;
+    if (!s || isTemplateItem(r) || (!done && reminderChunk(r, s)?.done)) continue;
     // Przypomnienie dołączone do pojedynczego wpisu też trafia do kalendarza.
     if (!hasFragment(r, 'calendar', s) && !(r.fragments?.includes('reminders') && reminderChunk(r, s))) continue;
     const date = recordDate(r, s);
@@ -223,7 +230,14 @@ function unlink(ids) {
 
 // Usuwa wpis lub przypomnienie razem z linkami, które na nie wskazywały. Zwraca "cofnij".
 export function removeItem(id) {
-  const restore = [take('records', (r) => r.id === id), take('reminders', (r) => r.id === id), unlink(new Set([id]))];
+  // Razem ze wzorem znikają jego elementy (part), ale nie zwykłe wpisy włożone do karty.
+  const ids = new Set([id]);
+  for (const current of ids) {
+    for (const child of getRecord(current)?.chunkData.contents || []) {
+      if ((getRecord(child) || getReminder(child))?.part) ids.add(child);
+    }
+  }
+  const restore = [take('records', (r) => ids.has(r.id)), take('reminders', (r) => ids.has(r.id)), unlink(ids)];
   return () => restore.forEach((fn) => fn());
 }
 
@@ -280,7 +294,7 @@ export function itemFacts(id) {
   if (own) {
     return {
       source: 'reminder', date: own.dueAt?.slice(0, 10) || '', ...reminderFacts(own),
-      links: own.links.length > 0, photo: false, checklist: !!own.subtasks?.length
+      links: own.links.length > 0, photo: false, standard: false, checklist: !!own.subtasks?.length
     };
   }
   const record = getRecord(id);
@@ -289,6 +303,7 @@ export function itemFacts(id) {
   return {
     source: schema.id, date: recordDate(record, schema), ...reminderFacts(reminderChunk(record, schema)),
     links: record.links.length > 0,
+    standard: !!record.standard,
     photo: Object.values(record.chunkData).some((d) => Array.isArray(d) && d.some((i) => i.media)),
     checklist: !!record.chunkData.checklist?.length
   };

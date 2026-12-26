@@ -5,6 +5,8 @@ import { html } from '../core/dom.js';
 import { t, label } from '../core/i18n.js';
 import { state } from '../core/store.js';
 import { openModal } from './modal.js';
+import { recordTitle } from '../model.js';
+import { standards } from '../services/standard.js';
 import { openReminder, openRecord } from './editor.js';
 import { icon } from './icons.js';
 
@@ -20,6 +22,8 @@ export function openAddMenu(date = '') {
         <span class="big-icon">${icon(s.icon)}</span>${label(s)}
       </button>`)}
     </div>
+    ${standards().length ? html`<h2 class="section-title mt-0 mb-2">${icon('save')} ${t('std.section')}</h2>
+      <div class="content px-0 mb-3">${standards().map((r) => html`<button type="button" class="icon-pill-btn full" data-action="standard.use" data-id="${r.id}">${icon('add')} ${recordTitle(r)}</button>`)}</div>` : ''}
     <button type="button" class="btn btn-secondary" data-action="modal.close">${t('common.cancel')}</button>`);
 }
 

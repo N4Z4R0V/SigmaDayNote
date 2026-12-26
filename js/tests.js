@@ -18,6 +18,7 @@ import { emptyData, forecast, stockNow, useStock, refillStock, completeCycle } f
 import { replaceStateForTests, state } from './core/store.js';
 import { hasIcon } from './ui/icons.js';
 import { chunks } from './chunks/index.js';
+import { buildStandard, buildFromStandard, addTree, defaultPick } from './services/standard.js';
 
 const results = [];
 const test = (name, actual, expected) => {
@@ -186,6 +187,25 @@ const undoInside = removeItem('m1');
 test('card: deleted item leaves the card', state.records[0].chunkData.contents, []);
 undoInside();
 test('card: undo puts it back inside', state.records[0].chunkData.contents, ['m1']);
+
+// Projekty standardowe
+replaceStateForTests({
+  version: 6, schemas: defaultSchemas(), fragments: defaultFragments(), reminders: [{ id: 'step', title: 'Weld frame', links: [], dueAt: '2027-01-02T10:00', done: true }],
+  records: [{ id: 'job', schemaId: 'card', values: { title: 'Jan Kowalski', card_phone: '600', card_note: 'Frame 3x4' },
+    chunkData: { contents: ['step'], fr_history: [{ id: 'h', values: {} }], fr_parts: [{ id: 'p', done: true, values: { t_part: 'Pipe' } }] }, fragments: ['fr_parts'] }]
+});
+const tree = buildStandard('job', 'Canopy 3x4', defaultPick(state.records[0]));
+test('standard: client data is left out', [tree.root.values.title, tree.root.values.card_phone, tree.root.values.card_note, Object.keys(tree.root.chunkData).sort()],
+  ['Canopy 3x4', undefined, 'Frame 3x4', ['contents', 'fr_parts']]);
+test('standard: inner steps are copied clean', [tree.reminders[0].title, tree.reminders[0].dueAt, tree.reminders[0].done, tree.root.chunkData.contents[0] === tree.reminders[0].id],
+  ['Weld frame', '', false, true]);
+test('standard: original is untouched', [state.records[0].values.card_phone, state.reminders[0].done, state.records[0].chunkData.fr_parts[0].done], ['600', true, true]);
+addTree(tree);
+test('standard: template steps are not tasks', allReminders().map((r) => r.id), ['step']);
+const next = buildFromStandard(tree.root.id);
+test('standard: new client copy is a normal entry', [next.root.standard, next.reminders[0].part, next.root.values.card_note], [undefined, undefined, 'Frame 3x4']);
+removeItem(tree.root.id);
+test('standard: deleting removes its own parts only', [state.records.map((r) => r.id), state.reminders.map((r) => r.id)], [['job'], ['step']]);
 
 const failed = results.filter((r) => !r.ok).length;
 document.getElementById('out').textContent = `${results.length - failed} passed, ${failed} failed\n\n${results.map((r) => r.line).join('\n')}`;

@@ -78,6 +78,7 @@ export function recordCard(record, schema) {
       </div>
       <div class="card-meta">${previews.slice(0, 4)}</div>
       <div class="card-badges">
+        ${record.standard ? html`<span class="mini-badge formula">${icon('save')} ${t('std.badge')}</span>` : ''}
         ${active.map((id) => (chunks.get(id) ? chunks.get(id).badges?.(record, schema) : getFragment(id) && customBadges(record, getFragment(id))))}
         ${formulas}
       </div>
@@ -88,7 +89,7 @@ export function recordCard(record, schema) {
 }
 
 function single(schema) {
-  const records = state.records.filter((r) => r.schemaId === schema.id);
+  const records = state.records.filter((r) => r.schemaId === schema.id && !r.standard && !r.part);
   const totals = schema.fields
     .filter((f) => fieldTypes.get(f.type)?.numeric)
     .map((f) => html`<span class="mini-badge formula">Σ ${label(f)}: ${fieldTypes.get(f.type).format(f, sumField(records, f.id))}</span>`);
