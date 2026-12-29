@@ -51,6 +51,11 @@ async function main() {
   startNotifications();
   startDriveSync();
 
+  // iPhone nie słucha "touch-action" przy powiększaniu — blokujemy gest osobno.
+  if (navigator.standalone || matchMedia('(display-mode: standalone)').matches) {
+    document.addEventListener('gesturestart', (e) => e.preventDefault());
+  }
+
   // Po północy odświeżamy "dziś".
   let day = todayISO();
   setInterval(() => { if (day !== todayISO()) { day = todayISO(); rerender(); } }, 60000);

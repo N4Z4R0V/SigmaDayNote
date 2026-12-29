@@ -33,6 +33,11 @@
   /* Zachowanie jak w aplikacji na telefonie. */
   html { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: contain; }
   button, label, select { touch-action: manipulation; }
+  /* Zainstalowana aplikacja: bez powiększania dwoma palcami (przewijanie działa).
+     W zwykłej przeglądarce powiększanie zostaje. */
+  @media (display-mode: standalone) {
+    *, button, label, select { touch-action: pan-x pan-y; }
+  }
   input[type="checkbox"], input[type="radio"] { @apply m-0 size-[22px] shrink-0 cursor-pointer appearance-none border-2 border-[#4b5163] bg-app bg-center bg-no-repeat; }
   input[type="checkbox"] { @apply rounded-md; }
   input[type="radio"] { @apply rounded-full; }
